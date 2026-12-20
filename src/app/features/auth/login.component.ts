@@ -1,0 +1,163 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { LucideAngularModule } from 'lucide-angular';
+import { AppStateService } from '../../core/services/app-state.service';
+import { DEFAULT_LOGIN_BG } from '../../shared/utils/format';
+import { BrandLogoComponent } from '../../shared/components/brand-logo.component';
+import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/utils/ui-classes';
+
+@Component({
+  selector: 'app-login',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, LucideAngularModule, BrandLogoComponent],
+  template: `
+    <div class="relative min-h-screen flex flex-col justify-between p-5 sm:p-8 overflow-hidden bg-[#061A4D]">
+      <!-- Full-screen configurable pharmacy background image -->
+      <img
+        [src]="resolvedBg()"
+        alt=""
+        aria-hidden="true"
+        referrerpolicy="no-referrer"
+        (error)="bgFailed.set(true)"
+        class="absolute inset-0 w-full h-full object-cover scale-[1.01]"
+      />
+      <div
+        class="absolute inset-0 bg-gradient-to-br from-[#04102E]/65 via-[#061A4D]/40 to-[#04102E]/70"
+        aria-hidden="true"
+      ></div>
+
+      <!-- Minimal utility bar -->
+      <div class="relative z-10 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          (click)="app.toggleLanguage()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-white/25 bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer"
+        >
+          <lucide-icon name="Globe" [size]="14" />
+          <span>{{ app.lang() === 'ar' ? 'EN' : 'العربية' }}</span>
+        </button>
+        <button
+          type="button"
+          (click)="app.toggleTheme()"
+          [attr.aria-label]="app.t('تبديل الوضع الليلي', 'Toggle theme')"
+          class="w-8 h-8 rounded-lg flex items-center justify-center border border-white/25 bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer"
+        >
+          <lucide-icon [name]="app.theme() === 'light' ? 'Moon' : 'Sun'" [size]="16" />
+        </button>
+      </div>
+
+      <!-- Centered Login Card -->
+      <div class="relative z-10 w-full max-w-md mx-auto my-6">
+        <div class="bg-white/95 dark:bg-[#161B26]/95 backdrop-blur-xl border border-white/30 dark:border-[#323747] rounded-2xl shadow-2xl p-6 sm:p-8 animate-fade-in">
+          <div class="text-center mb-6">
+            <div class="flex justify-center mb-4">
+              <app-brand-logo size="lg" [onLightSurface]="true" imgClass="h-20 w-auto" />
+            </div>
+            <h1 class="text-2xl font-bold text-[#191B23] dark:text-[#E1E2ED]">
+              {{ app.lang() === 'ar' ? app.state().storeSettings.storeNameAr : app.state().storeSettings.storeNameEn }}
+            </h1>
+            <p class="text-sm text-[#424654] dark:text-[#C3C6D7] mt-1">
+              {{ app.t('سجّل الدخول للوصول إلى نقطة البيع والمخزون والتقارير', 'Sign in to access point of sale, inventory, and reports') }}
+            </p>
+          </div>
+
+          <form (ngSubmit)="submit()" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-[#424654] dark:text-[#C3C6D7] mb-1.5">
+                {{ app.t('اسم المستخدم أو البريد الإلكتروني', 'Username or Email') }}
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-[#737686]">
+                  <lucide-icon name="Mail" [size]="16" />
+                </span>
+                <input
+                  type="text"
+                  name="email"
+                  required
+                  [ngModel]="email()"
+                  (ngModelChange)="email.set($event)"
+                  placeholder="admin@artech-pharma.com"
+                  [class]="inputIconCls"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-[#424654] dark:text-[#C3C6D7] mb-1.5">
+                {{ app.t('كلمة المرور', 'Password') }}
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-[#737686]">
+                  <lucide-icon name="Lock" [size]="16" />
+                </span>
+                <input
+                  [type]="showPwd() ? 'text' : 'password'"
+                  name="password"
+                  required
+                  [ngModel]="password()"
+                  (ngModelChange)="password.set($event)"
+                  placeholder="••••••••"
+                  [class]="inputBothIconsCls"
+                />
+                <button
+                  type="button"
+                  (click)="showPwd.set(!showPwd())"
+                  [attr.aria-label]="app.t('إظهار أو إخفاء كلمة المرور', 'Toggle password visibility')"
+                  class="absolute inset-y-0 end-0 flex items-center pe-3 text-[#737686] hover:text-[#191B23] dark:hover:text-white cursor-pointer"
+                >
+                  <lucide-icon [name]="showPwd() ? 'EyeOff' : 'Eye'" [size]="16" />
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs">
+              <label class="inline-flex items-center gap-2 cursor-pointer text-[#424654] dark:text-[#C3C6D7]">
+                <input
+                  type="checkbox"
+                  name="remember"
+                  [ngModel]="remember()"
+                  (ngModelChange)="remember.set($event)"
+                  class="rounded border-[#C3C6D7] text-[#0057D9]"
+                />
+                <span>{{ app.t('تذكرني على هذا الجهاز', 'Remember me on this device') }}</span>
+              </label>
+            </div>
+
+            <button type="submit" [class]="btnPrimaryCls + ' w-full py-2.5 text-sm'">
+              <span>{{ app.t('تسجيل الدخول', 'Sign In') }}</span>
+              <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowLeft' : 'ArrowRight'" [size]="16" />
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="relative z-10 text-center text-xs text-white/80">
+        {{ app.t('© 2026 نظام ARTech لإدارة الصيدليات', '© 2026 ARTech Pharmacy Management System') }}
+      </div>
+    </div>
+  `,
+})
+export class LoginComponent {
+  readonly app = inject(AppStateService);
+  readonly email = signal('admin@artech-pharma.com');
+  readonly password = signal('••••••••••••');
+  readonly showPwd = signal(false);
+  readonly remember = signal(true);
+  readonly bgFailed = signal(false);
+  readonly inputIconCls = inputIconCls;
+  readonly inputBothIconsCls = inputBothIconsCls;
+  readonly btnPrimaryCls = btnPrimaryCls;
+
+  readonly resolvedBg = computed(() => {
+    const stored = this.app.state().storeSettings.loginBgImage;
+    if (!this.bgFailed() && stored && !stored.includes('pharmacy_login_bg_1797762198108.jpg')) {
+      return stored;
+    }
+    return DEFAULT_LOGIN_BG;
+  });
+
+  submit(): void {
+    this.app.loginAs(this.email(), false);
+  }
+}
