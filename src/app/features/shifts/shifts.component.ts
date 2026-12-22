@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { AppStateService } from '../../core/services/app-state.service';
+import { PrintService } from '../../core/services/print.service';
 import { ShiftSession } from '../../core/models/pharmacy.models';
 import { formatMoney } from '../../shared/utils/format';
 import { BrandLogoComponent } from '../../shared/components/brand-logo.component';
@@ -9,12 +10,18 @@ import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
+import { PickerItem } from '../../shared/components/entity-picker.component';
+import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
 import {
   btnDangerCls,
   btnPrimaryCls,
   btnSecondaryCls,
   cardCls,
+  iconBtnCls,
+  iconBtnDangerCls,
+  iconBtnViewCls,
   inputCls,
+  inputIconCls,
   tableTdCls,
   tableThCls,
 } from '../../shared/utils/ui-classes';
@@ -23,74 +30,139 @@ import {
   selector: 'app-shifts',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, BrandLogoComponent, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent],
+  imports: [FormsModule, LucideAngularModule, BrandLogoComponent, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent],
   template: `
     <div class="space-y-6">
       <app-page-header
         [title]="app.t('إدارة الورديات وفتح الصندوق', 'Shifts & Register Management')"
-        [subtitle]="app.t('يجب وجود وردية مفتوحة لبدء إصدار الفواتير من شاشة البيع (POS)', 'An active shift must be open to start processing sales in POS')"
+        [subtitle]="app.t('تحكم احترافي في جلسات الكاشير، العهد النقدية الافتتاحية، وتقارير الإغلاق اليومية', 'Professional control of cashier sessions, opening drawer cash, and Z-reports')"
       >
-        <div actions>
+        <div actions class="flex items-center gap-2">
           @if (openShifts().length > 0) {
             <button type="button" (click)="app.navigate('pos')" [class]="btnPrimaryCls">
               <lucide-icon name="ShoppingCart" [size]="16" />
-              <span>{{ app.t('الدخول لشاشة البيع', 'Open POS') }}</span>
+              <span>{{ app.t('الانتقال إلى شاشة البيع', 'Open POS') }}</span>
             </button>
           }
         </div>
       </app-page-header>
 
-      @if (openShifts().length === 0) {
-        <div class="rounded-2xl border border-[#A14A05]/35 bg-[#FEF3C7] dark:bg-[#A14A05]/20 p-5 flex items-start gap-3.5">
-          <lucide-icon name="AlertCircle" [size]="20" class="text-[#A14A05] dark:text-[#FCD34D] shrink-0 mt-0.5" />
-          <div class="space-y-0.5">
-            <h2 class="text-sm font-bold text-[#78350F] dark:text-[#FDE68A]">
-              {{ app.t('لا توجد وردية مفتوحة حالياً', 'No Active Shift Open') }}
+      <!-- Executive Status Hero Banner -->
+      <section
+        class="rounded-2xl p-5 sm:p-6 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden"
+        [class]="openShifts().length > 0 ? 'bg-gradient-to-l from-[#064E3B] via-[#065F46] to-[#0F7A43]' : 'bg-gradient-to-l from-[#061A4D] via-[#0B2D6E] to-[#1E3A8A]'"
+      >
+        <div class="flex items-start gap-4 relative">
+          <div class="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+            <lucide-icon [name]="openShifts().length > 0 ? 'LockOpen' : 'Lock'" [size]="24" />
+          </div>
+          <div class="space-y-1">
+            <div class="text-xs font-semibold text-white/75">
+              {{ app.state().storeSettings.branchName }} · {{ app.currentUser()?.name }}
+            </div>
+            <h2 class="text-lg sm:text-xl font-extrabold">
+              {{
+                openShifts().length > 0
+                  ? app.t('الصندوق مفتوح وجاهز لإصدار الفواتير', 'Register Open & Ready for Sales')
+                  : app.t('لا توجد وردية مفتوحة حالياً', 'No Active Shift Open')
+              }}
             </h2>
-            <p class="text-xs text-[#78350F]/90 dark:text-[#FCD34D]/90">
-              {{ app.t('تم إيقاف الدخول المؤقت إلى شاشة البيع. افتح وردية جديدة وأدخل العهدة الافتتاحية للدرج للبدء فوراً.', 'Access to POS is paused until a shift is opened. Enter your opening cash balance below to begin.') }}
+            <p class="text-xs text-white/85">
+              {{
+                openShifts().length > 0
+                  ? app.t('يوجد ' + openShifts().length + ' جلسة نشطة بإجمالي مبيعات ' + fmtMoney(activeSalesTotal()), openShifts().length + ' active session(s) totaling ' + fmtMoney(activeSalesTotal()))
+                  : app.t('افتح وردية جديدة وحدد العهدة النقدية الافتتاحية للدرج لتفعيل نقطة البيع فوراً.', 'Open a new shift and enter the starting cash drawer amount to unlock POS.')
+              }}
             </p>
           </div>
         </div>
-      }
+        <div class="relative flex items-center gap-3 shrink-0">
+          <div class="rounded-xl bg-white/10 border border-white/20 px-4 py-2.5 text-center min-w-[130px]">
+            <div class="text-[11px] text-white/75">{{ app.t('إجمالي الدرج النشط', 'Expected Drawer') }}</div>
+            <div class="text-base font-extrabold font-data mt-0.5">{{ fmtMoney(activeExpectedCash()) }}</div>
+          </div>
+        </div>
+      </section>
 
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <app-kpi-card
+          [label]="app.t('الورديات المفتوحة الآن', 'Open Shifts')"
+          [value]="openShifts().length"
+          icon="Clock"
+          [tone]="openShifts().length > 0 ? 'green' : 'amber'"
+        />
+        <app-kpi-card
+          [label]="app.t('مبيعات الجلسات المفتوحة', 'Active Sales')"
+          [value]="fmtMoney(activeSalesTotal())"
+          icon="Banknote"
+          tone="blue"
+        />
+        <app-kpi-card
+          [label]="app.t('فواتير الجلسات المفتوحة', 'Active Invoices')"
+          [value]="activeInvoicesTotal()"
+          icon="ReceiptText"
+          tone="cyan"
+        />
+        <app-kpi-card
+          [label]="app.t('إجمالي الورديات المغلقة', 'Closed Shifts')"
+          [value]="closedShifts().length"
+          icon="ClipboardCheck"
+          tone="slate"
+        />
+      </div>
+
+      <!-- Main Grid: Open New Shift + Active Sessions -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <!-- Open New Shift Form -->
-        <div [class]="cardCls + ' p-5 sm:p-6 lg:col-span-5 flex flex-col justify-between'">
-          <form (ngSubmit)="handleOpenShift()" class="space-y-4">
-            <div class="flex items-center gap-3 pb-3 border-b border-[#DFE2F3] dark:border-[#272C3B]">
-              <div class="w-10 h-10 rounded-xl bg-[#0057D9]/10 text-[#0057D9] dark:bg-[#0057D9]/25 dark:text-[#84CFFF] flex items-center justify-center shrink-0">
+        <!-- Open New Shift Card -->
+        <div [class]="cardCls + ' p-5 sm:p-6 lg:col-span-5 flex flex-col justify-between shadow-sm'">
+          <form (ngSubmit)="handleOpenShift()" class="space-y-5">
+            <div class="flex items-center gap-3 pb-4 border-b border-[#DFE2F3] dark:border-[#272C3B]">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#0057D9] to-[#00B8FF] text-white flex items-center justify-center shrink-0 shadow-md shadow-[#0057D9]/25">
                 <lucide-icon name="LockOpen" [size]="20" />
               </div>
-              <div>
-                <h2 class="text-base font-bold text-[#191B23] dark:text-[#E1E2ED]">{{ app.t('فتح وردية جديدة', 'Open New Shift') }}</h2>
-                <p class="text-xs text-[#737686]">
-                  {{ app.t('المستخدم الحالي:', 'Current user:') }} <strong>{{ app.currentUser()?.name }}</strong>
+              <div class="min-w-0">
+                <h2 class="text-base font-extrabold text-[#191B23] dark:text-[#E1E2ED]">
+                  {{ app.t('فتح وردية جديدة', 'Open New Shift') }}
+                </h2>
+                <p class="text-xs text-[#737686] truncate">
+                  {{ app.currentUser()?.name }} · {{ app.t(app.currentUser()?.roleLabelAr || '', app.currentUser()?.roleLabelEn || '') }}
                 </p>
               </div>
             </div>
 
-            <div>
-              <label class="block text-xs font-semibold text-[#424654] dark:text-[#C3C6D7] mb-1.5">
-                {{ app.t('العهدة النقدية الافتتاحية بالدرج (' + app.countryProfile().currencyAr + ')', 'Opening Drawer Cash (' + app.countryProfile().currencyEn + ')') }}
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="50"
-                required
-                name="openingCash"
-                [ngModel]="openingCash()"
-                (ngModelChange)="openingCash.set($event)"
-                [class]="inputCls + ' font-data text-lg font-bold py-2.5'"
-              />
-              <div class="flex flex-wrap gap-1.5 mt-2">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-[#424654] dark:text-[#C3C6D7]">
+                  {{ app.t('العهدة النقدية الافتتاحية بالدرج', 'Opening Drawer Cash') }}
+                </label>
+                <span class="text-[11px] font-semibold text-[#0057D9] dark:text-[#84CFFF]">
+                  {{ app.countryProfile().currencyAr }}
+                </span>
+              </div>
+              <div class="relative">
+                <span class="absolute inset-y-0 start-0 flex items-center ps-3.5 text-[#737686] pointer-events-none">
+                  <lucide-icon name="Wallet" [size]="18" />
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  required
+                  name="openingCash"
+                  [ngModel]="openingCash()"
+                  (ngModelChange)="openingCash.set($event)"
+                  [class]="inputIconCls + ' font-data text-xl font-extrabold py-3 bg-[#F8FAFF] dark:bg-[#0F131D]'"
+                />
+              </div>
+
+              <div class="grid grid-cols-5 gap-1.5 pt-1">
                 @for (amt of presetAmounts; track amt) {
                   <button
                     type="button"
                     (click)="openingCash.set(amt.toString())"
-                    class="px-2.5 py-1 text-[11px] font-data font-semibold rounded-lg border transition-colors cursor-pointer"
-                    [class]="openingCash() === amt.toString() ? 'bg-[#0057D9] text-white border-[#0057D9]' : 'border-[#DFE2F3] dark:border-[#323747] text-[#424654] dark:text-[#C3C6D7] hover:border-[#0057D9]'"
+                    class="py-1.5 text-xs font-data font-bold rounded-lg border transition-all cursor-pointer"
+                    [class]="openingCash() === amt.toString() ? 'bg-[#0057D9] text-white border-[#0057D9] shadow-sm' : 'border-[#DFE2F3] dark:border-[#323747] bg-white dark:bg-[#1D2230] text-[#424654] dark:text-[#C3C6D7] hover:border-[#0057D9]'"
                   >
                     {{ amt.toLocaleString('en-US') }}
                   </button>
@@ -98,111 +170,185 @@ import {
               </div>
             </div>
 
-            <button type="submit" [class]="btnPrimaryCls + ' w-full py-2.5 text-sm'">
-              <lucide-icon name="LockOpen" [size]="16" />
-              <span>{{ app.t('فتح الوردية والانتقال لشاشة البيع', 'Open Shift & Launch POS') }}</span>
+            <div class="rounded-xl bg-[#F4F6FC] dark:bg-[#0F131D] border border-[#DFE2F3] dark:border-[#272C3B] p-3.5 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-[#737686]">{{ app.t('الفرع', 'Branch') }}</span>
+                <span class="font-bold text-[#191B23] dark:text-[#E1E2ED]">{{ app.state().storeSettings.branchName }}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[#737686]">{{ app.t('رصيد الخزينة المتاح', 'Treasury Balance') }}</span>
+                <span class="font-data font-bold text-[#0F7A43] dark:text-[#6EE7B7]">{{ fmtMoney(app.state().treasuryBalance) }}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-[#737686]">{{ app.t('مبلغ العهدة المحدد', 'Selected Opening Cash') }}</span>
+                <span class="font-data font-bold text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(+openingCash() || 0) }}</span>
+              </div>
+            </div>
+
+            <button type="submit" [class]="btnPrimaryCls + ' w-full py-3 text-sm shadow-md shadow-[#0057D9]/20'">
+              <lucide-icon name="PlayCircle" [size]="17" />
+              <span>{{ app.t('فتح الوردية والانتقال إلى شاشة البيع', 'Open Shift & Launch POS') }}</span>
             </button>
           </form>
         </div>
 
-        <!-- Active Shifts KPIs + List -->
-        <div class="lg:col-span-7 flex flex-col gap-4">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <app-kpi-card
-              [label]="app.t('الورديات المفتوحة الآن', 'Open Shifts')"
-              [value]="openShifts().length.toString()"
-              icon="Clock"
-              [tone]="openShifts().length > 0 ? 'green' : 'amber'"
-            />
-            <app-kpi-card
-              [label]="app.t('إجمالي مبيعات الجلسات المفتوحة', 'Active Shifts Sales')"
-              [value]="fmtMoney(activeSalesTotal())"
-              icon="Banknote"
-              tone="blue"
-            />
-            <app-kpi-card
-              [label]="app.t('إجمالي فواتير الجلسات', 'Active Invoices')"
-              [value]="activeInvoicesTotal().toString()"
-              icon="ReceiptText"
-              tone="cyan"
-            />
+        <!-- Active Sessions List -->
+        <div [class]="cardCls + ' lg:col-span-7 overflow-hidden flex flex-col'">
+          <div class="px-5 py-4 border-b border-[#DFE2F3] dark:border-[#272C3B] flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-[#191B23] dark:text-[#E1E2ED]">
+                {{ app.t('الجلسات المفتوحة حالياً', 'Currently Active Sessions') }}
+              </h2>
+              <p class="text-xs text-[#737686]">
+                {{ app.t('معاينة فورية لكل وردية نشطة أو إغلاقها وإصدار تقرير الجرد', 'Preview, print Z-report, or close any active cashier session') }}
+              </p>
+            </div>
+            <span class="w-8 h-8 rounded-full bg-[#0F7A43]/10 text-[#0F7A43] dark:text-[#6EE7B7] font-data text-xs font-extrabold flex items-center justify-center">
+              {{ openShifts().length }}
+            </span>
           </div>
 
-          <div [class]="cardCls + ' overflow-hidden flex-1'">
-            <div class="px-5 py-3.5 border-b border-[#DFE2F3] dark:border-[#272C3B] flex items-center justify-between">
-              <h2 class="text-sm font-bold text-[#191B23] dark:text-[#E1E2ED]">{{ app.t('الجلسات المفتوحة حالياً', 'Currently Active Sessions') }}</h2>
-              <span class="text-xs font-data text-[#737686]">{{ openShifts().length }}</span>
-            </div>
-            @if (openShifts().length === 0) {
-              <div class="py-10 px-6 text-center text-xs text-[#737686]">
-                {{ app.t('لا توجد جلسات نشطة حالياً — افتح وردية جديدة من النموذج المجاور', 'No active shifts — open a new shift to start selling') }}
+          @if (openShifts().length === 0) {
+            <div class="flex-1 flex flex-col items-center justify-center py-14 px-6 text-center gap-3">
+              <div class="w-14 h-14 rounded-2xl bg-[#F4F6FC] dark:bg-[#1D2230] text-[#737686] flex items-center justify-center">
+                <lucide-icon name="Clock" [size]="28" />
               </div>
-            } @else {
-              <div class="divide-y divide-[#EDEDF8] dark:divide-[#272C3B]">
-                @for (s of openShifts(); track s.id) {
-                  <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="min-w-0 space-y-0.5">
-                      <div class="flex items-center gap-2">
-                        <span class="font-bold text-sm text-[#191B23] dark:text-[#E1E2ED]">{{ s.userName }}</span>
-                        <app-status-label tone="success" [label]="app.t('مفتوحة', 'Open')" />
+              <div class="space-y-1">
+                <div class="text-sm font-bold text-[#191B23] dark:text-[#E1E2ED]">
+                  {{ app.t('لا توجد جلسات نشطة حالياً', 'No active sessions right now') }}
+                </div>
+                <p class="text-xs text-[#737686] max-w-sm">
+                  {{ app.t('استخدم النموذج الجانبي لإدخال العهدة الافتتاحية وفتح وردية جديدة فوراً.', 'Use the side panel to enter opening cash and start a new shift.') }}
+                </p>
+              </div>
+            </div>
+          } @else {
+            <div class="divide-y divide-[#EDEDF8] dark:divide-[#272C3B] flex-1">
+              @for (s of openShifts(); track s.id) {
+                <div class="p-5 hover:bg-[#F8FAFF] dark:hover:bg-[#1D2230]/50 transition-colors space-y-4">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-10 h-10 rounded-xl bg-[#0057D9]/10 text-[#0057D9] dark:bg-[#0057D9]/25 dark:text-[#84CFFF] font-extrabold text-xs flex items-center justify-center shrink-0">
+                        {{ initials(s.userName) }}
                       </div>
-                      <div class="text-xs font-data text-[#737686]">
-                        {{ app.t('فتح:', 'Opened:') }} {{ s.openedAt }} · {{ app.t('عهدة:', 'Opening:') }} {{ fmtMoney(s.openingCash) }} ·
-                        {{ app.t('مبيعات:', 'Sales:') }} <strong class="text-[#0F7A43] dark:text-[#6EE7B7]">{{ fmtMoney(s.totalSales) }}</strong> ({{ s.invoicesCount }})
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="font-extrabold text-sm text-[#191B23] dark:text-[#E1E2ED]">{{ s.userName }}</span>
+                          <app-status-label tone="success" [label]="app.t('مفتوحة الآن', 'Open Now')" />
+                        </div>
+                        <div class="text-[11px] text-[#737686] mt-0.5">
+                          {{ s.roleLabel }} · <span class="font-data">{{ s.openedAt }}</span>
+                        </div>
                       </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                      <button type="button" (click)="zReportShift.set(s)" [class]="btnSecondaryCls + ' px-3 py-1.5 text-xs'">
-                        <lucide-icon name="Wallet" [size]="14" />
-                        <span>{{ app.t('تقرير Z', 'Z-Report') }}</span>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" (click)="zReportShift.set(s)" [class]="iconBtnViewCls" [title]="app.t('معاينة الوردية', 'Preview Shift')">
+                        <lucide-icon name="Eye" [size]="15" />
+                      </button>
+                      <button type="button" (click)="printShift(s)" [class]="iconBtnCls" [title]="app.t('طباعة تقرير Z', 'Print Z-Report')">
+                        <lucide-icon name="Printer" [size]="15" />
                       </button>
                       <button type="button" (click)="confirmClose.set(s)" [class]="btnDangerCls + ' px-3 py-1.5 text-xs'">
                         <lucide-icon name="Lock" [size]="14" />
-                        <span>{{ app.t('إغلاق الوردية', 'Close Shift') }}</span>
+                        <span>{{ app.t('إغلاق', 'Close') }}</span>
                       </button>
                     </div>
                   </div>
-                }
-              </div>
-            }
-          </div>
+
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    <div class="rounded-lg bg-[#F4F6FC] dark:bg-[#0F131D] px-3 py-2">
+                      <div class="text-[10px] text-[#737686]">{{ app.t('العهدة', 'Opening') }}</div>
+                      <div class="font-data font-bold mt-0.5">{{ fmtMoney(s.openingCash) }}</div>
+                    </div>
+                    <div class="rounded-lg bg-[#F4F6FC] dark:bg-[#0F131D] px-3 py-2">
+                      <div class="text-[10px] text-[#737686]">{{ app.t('المبيعات', 'Sales') }}</div>
+                      <div class="font-data font-bold text-[#0F7A43] dark:text-[#6EE7B7] mt-0.5">{{ fmtMoney(s.totalSales) }}</div>
+                    </div>
+                    <div class="rounded-lg bg-[#F4F6FC] dark:bg-[#0F131D] px-3 py-2">
+                      <div class="text-[10px] text-[#737686]">{{ app.t('الفواتير', 'Invoices') }}</div>
+                      <div class="font-data font-bold mt-0.5">{{ s.invoicesCount }}</div>
+                    </div>
+                    <div class="rounded-lg bg-[#0057D9]/8 dark:bg-[#0057D9]/15 px-3 py-2">
+                      <div class="text-[10px] text-[#0057D9] dark:text-[#84CFFF]">{{ app.t('المتوقع بالدرج', 'Expected') }}</div>
+                      <div class="font-data font-extrabold text-[#0057D9] dark:text-[#84CFFF] mt-0.5">{{ fmtMoney(s.openingCash + s.cashCollected) }}</div>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
         </div>
       </div>
 
-      <!-- Closed Shifts History -->
+      <!-- Closed Shifts History Table -->
       <div [class]="cardCls + ' overflow-hidden'">
-        <div class="px-5 py-4 border-b border-[#DFE2F3] dark:border-[#272C3B]">
-          <h2 class="text-base font-bold text-[#191B23] dark:text-[#E1E2ED]">{{ app.t('سجل الورديات السابقة', 'Closed Shifts History') }}</h2>
+        <div class="px-5 py-4 border-b border-[#DFE2F3] dark:border-[#272C3B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-[#191B23] dark:text-[#E1E2ED]">{{ app.t('سجل الورديات السابقة', 'Closed Shifts History') }}</h2>
+            <p class="text-xs text-[#737686]">{{ filteredClosed().length }} {{ app.t('وردية مغلقة', 'closed shifts') }}</p>
+          </div>
+          <div class="relative sm:w-80">
+            <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-[#737686]">
+              <lucide-icon name="Search" [size]="15" class="flex items-center" />
+            </span>
+            <input
+              type="text"
+              [ngModel]="search()"
+              (ngModelChange)="search.set($event)"
+              [placeholder]="app.t('بحث باسم الموظف أو التاريخ...', 'Search user or date...')"
+              [class]="inputIconCls + ' py-2 pe-11 text-xs'"
+            />
+            <div class="absolute inset-y-0 end-1.5 flex items-center">
+              <app-search-lookup-button
+                [items]="shiftLookupItems()"
+                [title]="app.t('دليل البحث في سجل الورديات', 'Browse Closed Shifts')"
+                (picked)="search.set($event.label)"
+              />
+            </div>
+          </div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full">
             <thead>
               <tr>
-                <th [class]="tableThCls">{{ app.t('المستخدم', 'User') }}</th>
+                <th [class]="tableThCls">{{ app.t('الموظف', 'User') }}</th>
                 <th [class]="tableThCls">{{ app.t('وقت الفتح', 'Opened') }}</th>
                 <th [class]="tableThCls">{{ app.t('وقت الإغلاق', 'Closed') }}</th>
                 <th [class]="tableThCls">{{ app.t('العهدة الافتتاحية', 'Opening Cash') }}</th>
-                <th [class]="tableThCls">{{ app.t('عدد الفواتير', 'Invoices') }}</th>
+                <th [class]="tableThCls">{{ app.t('الفواتير', 'Invoices') }}</th>
                 <th [class]="tableThCls">{{ app.t('إجمالي المبيعات', 'Total Sales') }}</th>
-                <th [class]="tableThCls">{{ app.t('التفاصيل', 'Report') }}</th>
+                <th [class]="tableThCls">{{ app.t('النقدي المتوقع', 'Expected Cash') }}</th>
+                <th [class]="tableThCls">{{ app.t('الإجراءات', 'Actions') }}</th>
               </tr>
             </thead>
             <tbody>
-              @if (closedShifts().length === 0) {
+              @if (filteredClosed().length === 0) {
                 <tr>
-                  <td colspan="7" class="py-8 text-center text-xs text-[#737686]">{{ app.t('لا توجد ورديات مغلقة مسجلة بعد', 'No closed shifts yet') }}</td>
+                  <td colspan="8" class="py-10 text-center text-xs text-[#737686]">{{ app.t('لا توجد ورديات مغلقة مطابقة للبحث', 'No closed shifts found') }}</td>
                 </tr>
               } @else {
-                @for (s of closedShifts(); track s.id) {
-                  <tr>
-                    <td [class]="tableTdCls + ' font-semibold'">{{ s.userName }}</td>
+                @for (s of filteredClosed(); track s.id) {
+                  <tr class="odd:bg-transparent even:bg-[#F8FAFD] dark:even:bg-[#191E2B]/40 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
+                    <td [class]="tableTdCls">
+                      <div class="font-bold text-sm">{{ s.userName }}</div>
+                      <div class="text-[11px] text-[#737686]">{{ s.roleLabel }}</div>
+                    </td>
                     <td [class]="tableTdCls + ' font-data text-xs'">{{ s.openedAt }}</td>
                     <td [class]="tableTdCls + ' font-data text-xs'">{{ s.closedAt || '—' }}</td>
                     <td [class]="tableTdCls + ' font-data'">{{ fmtMoney(s.openingCash) }}</td>
                     <td [class]="tableTdCls + ' font-data font-bold'">{{ s.invoicesCount }}</td>
                     <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#84CFFF]'">{{ fmtMoney(s.totalSales) }}</td>
+                    <td [class]="tableTdCls + ' font-data font-bold text-[#0F7A43] dark:text-[#6EE7B7]'">{{ fmtMoney(s.openingCash + s.cashCollected) }}</td>
                     <td [class]="tableTdCls">
-                      <button type="button" (click)="zReportShift.set(s)" [class]="btnSecondaryCls + ' px-3 py-1 text-xs'">{{ app.t('تقرير Z', 'Z-Report') }}</button>
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" (click)="zReportShift.set(s)" [class]="iconBtnViewCls" [title]="app.t('معاينة التفاصيل', 'Preview')">
+                          <lucide-icon name="Eye" [size]="15" />
+                        </button>
+                        <button type="button" (click)="printShift(s)" [class]="iconBtnCls" [title]="app.t('طباعة تقرير Z', 'Print Z-Report')">
+                          <lucide-icon name="Printer" [size]="15" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 }
@@ -222,50 +368,53 @@ import {
       >
         @if (confirmClose(); as cc) {
           <div class="space-y-2.5 text-sm">
-            <div class="flex justify-between py-1.5 border-b border-[#EDEDF8] dark:border-[#272C3B]">
+            <div class="flex justify-between py-2 border-b border-[#EDEDF8] dark:border-[#272C3B]">
               <span class="text-[#737686]">{{ app.t('العهدة الافتتاحية', 'Opening Cash') }}</span>
               <span class="font-data font-bold">{{ fmtMoney(cc.openingCash) }}</span>
             </div>
-            <div class="flex justify-between py-1.5 border-b border-[#EDEDF8] dark:border-[#272C3B]">
+            <div class="flex justify-between py-2 border-b border-[#EDEDF8] dark:border-[#272C3B]">
               <span class="text-[#737686]">{{ app.t('المبيعات النقدية المحصلة', 'Cash Collected') }}</span>
               <span class="font-data font-bold text-[#0F7A43] dark:text-[#6EE7B7]">{{ fmtMoney(cc.cashCollected) }}</span>
             </div>
-            <div class="flex justify-between py-1.5 text-base font-bold">
-              <span>{{ app.t('النقدي المتوقع بالدرج', 'Expected Cash in Drawer') }}</span>
+            <div class="flex justify-between py-2.5 rounded-xl bg-[#0057D9]/8 dark:bg-[#0057D9]/20 px-3 text-base font-extrabold">
+              <span>{{ app.t('النقدي المتوقع بالدرج', 'Expected Cash') }}</span>
               <span class="font-data text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(cc.openingCash + cc.cashCollected) }}</span>
             </div>
           </div>
         }
         <div footer class="flex items-center gap-2">
           <button type="button" (click)="confirmClose.set(null)" [class]="btnSecondaryCls">{{ app.t('إلغاء', 'Cancel') }}</button>
-          <button type="button" (click)="executeCloseShift()" [class]="btnDangerCls">{{ app.t('تأكيد الإغلاق وعرض تقرير Z', 'Close & Show Z-Report') }}</button>
+          <button type="button" (click)="executeCloseShift()" [class]="btnDangerCls">{{ app.t('تأكيد الإغلاق وإصدار التقرير', 'Close & Show Z-Report') }}</button>
         </div>
       </app-modal>
 
-      <!-- Printable Z-Report Modal -->
+      <!-- Printable Z-Report Preview Modal -->
       <app-modal
         [open]="!!zReportShift()"
         (closed)="zReportShift.set(null)"
-        [title]="app.t('ملخص إقفال الوردية (Z-Report)', 'Shift Z-Report Summary')"
+        [title]="app.t('معاينة ملخص إقفال الوردية', 'Shift Z-Report Preview')"
         [subtitle]="zReportShift()?.userName || ''"
         size="sm"
       >
         @if (zReportShift(); as zr) {
           <div class="space-y-3 text-xs">
             <div class="text-center pb-3 border-b border-dashed border-[#C3C6D7] dark:border-[#323747]">
-              <div class="flex justify-center mb-2"><app-brand-logo size="sm" /></div>
-              <div class="text-sm font-bold">{{ app.state().storeSettings.storeNameAr }}</div>
+              <div class="w-12 h-12 mx-auto mb-2 rounded-xl bg-white p-1.5 border border-[#DFE2F3] flex items-center justify-center overflow-hidden">
+                <app-brand-logo size="sm" [forceLight]="true" class="w-full h-full flex items-center justify-center" imgClass="w-full h-full object-contain" />
+              </div>
+              <div class="text-sm font-extrabold">{{ app.state().storeSettings.storeNameAr }}</div>
               <div class="text-[#737686]">{{ app.t('تقرير جرد وإقفال وردية', 'Shift Closing Report') }}</div>
             </div>
             <div class="space-y-2">
               <div class="flex justify-between"><span>{{ app.t('الموظف', 'User') }}</span><strong>{{ zr.userName }}</strong></div>
+              <div class="flex justify-between"><span>{{ app.t('الدور الوظيفي', 'Role') }}</span><span>{{ zr.roleLabel }}</span></div>
               <div class="flex justify-between"><span>{{ app.t('وقت الفتح', 'Opened') }}</span><span class="font-data">{{ zr.openedAt }}</span></div>
               <div class="flex justify-between"><span>{{ app.t('وقت الإغلاق', 'Closed') }}</span><span class="font-data">{{ zr.closedAt || app.t('مفتوحة الآن', 'Still Open') }}</span></div>
               <div class="flex justify-between pt-2 border-t border-[#EDEDF8] dark:border-[#272C3B]"><span>{{ app.t('عدد الفواتير', 'Invoices') }}</span><span class="font-data font-bold">{{ zr.invoicesCount }}</span></div>
               <div class="flex justify-between"><span>{{ app.t('إجمالي المبيعات', 'Total Sales') }}</span><span class="font-data font-bold">{{ fmtMoney(zr.totalSales) }}</span></div>
               <div class="flex justify-between"><span>{{ app.t('العهدة الافتتاحية', 'Opening Cash') }}</span><span class="font-data">{{ fmtMoney(zr.openingCash) }}</span></div>
               <div class="flex justify-between"><span>{{ app.t('النقدي المحصل', 'Cash Collected') }}</span><span class="font-data">{{ fmtMoney(zr.cashCollected) }}</span></div>
-              <div class="flex justify-between pt-2 border-t border-dashed border-[#C3C6D7] dark:border-[#323747] text-sm font-bold">
+              <div class="flex justify-between pt-2.5 border-t border-dashed border-[#C3C6D7] dark:border-[#323747] text-sm font-extrabold">
                 <span>{{ app.t('إجمالي الدرج المتوقع', 'Expected Drawer') }}</span>
                 <span class="font-data text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(zr.openingCash + zr.cashCollected) }}</span>
               </div>
@@ -285,8 +434,10 @@ import {
 })
 export class ShiftsComponent {
   readonly app = inject(AppStateService);
+  private readonly printService = inject(PrintService);
   readonly presetAmounts = [500, 1000, 1500, 2000, 3000];
   readonly openingCash = signal('1500');
+  readonly search = signal('');
   readonly zReportShift = signal<ShiftSession | null>(null);
   readonly confirmClose = signal<ShiftSession | null>(null);
 
@@ -296,12 +447,43 @@ export class ShiftsComponent {
   readonly btnPrimaryCls = btnPrimaryCls;
   readonly btnSecondaryCls = btnSecondaryCls;
   readonly btnDangerCls = btnDangerCls;
+  readonly iconBtnCls = iconBtnCls;
+  readonly iconBtnViewCls = iconBtnViewCls;
+  readonly iconBtnDangerCls = iconBtnDangerCls;
   readonly inputCls = inputCls;
+  readonly inputIconCls = inputIconCls;
 
   readonly openShifts = computed(() => this.app.state().shifts.filter((s) => s.status === 'open'));
   readonly closedShifts = computed(() => this.app.state().shifts.filter((s) => s.status === 'closed'));
+  readonly filteredClosed = computed(() => {
+    const q = this.search().trim().toLowerCase();
+    return this.closedShifts().filter(
+      (s) => !q || s.userName.toLowerCase().includes(q) || s.openedAt.includes(q) || (s.closedAt || '').includes(q)
+    );
+  });
+  readonly shiftLookupItems = computed<PickerItem[]>(() =>
+    this.closedShifts().map((s) => ({
+      id: s.id,
+      label: s.userName,
+      sublabel: `${s.openedAt} → ${s.closedAt || ''}`,
+      badge: `${s.invoicesCount} ${this.app.t('فاتورة', 'inv')}`,
+      meta: this.fmtMoney(s.totalSales),
+    }))
+  );
   readonly activeSalesTotal = computed(() => this.openShifts().reduce((s, x) => s + x.totalSales, 0));
   readonly activeInvoicesTotal = computed(() => this.openShifts().reduce((s, x) => s + x.invoicesCount, 0));
+  readonly activeExpectedCash = computed(() => this.openShifts().reduce((s, x) => s + x.openingCash + x.cashCollected, 0));
+
+  initials(name: string): string {
+    return (
+      name
+        .split(' ')
+        .filter((w) => !w.includes('.') && w.length > 0)
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('') || 'AR'
+    );
+  }
 
   fmtMoney(v: number): string {
     return formatMoney(v, this.app.lang());
@@ -322,7 +504,12 @@ export class ShiftsComponent {
     this.confirmClose.set(null);
   }
 
+  printShift(shift: ShiftSession): void {
+    this.printService.printShiftZReport(shift);
+  }
+
   print(): void {
-    window.print();
+    const shift = this.zReportShift();
+    if (shift) this.printService.printShiftZReport(shift);
   }
 }

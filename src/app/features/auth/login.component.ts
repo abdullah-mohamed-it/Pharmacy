@@ -32,7 +32,7 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
         <button
           type="button"
           (click)="app.toggleLanguage()"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-white/25 bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-white/25 bg-[#061A4D]/65 hover:bg-[#061A4D]/80 text-white transition-colors cursor-pointer"
         >
           <lucide-icon name="Globe" [size]="14" />
           <span>{{ app.lang() === 'ar' ? 'EN' : 'العربية' }}</span>
@@ -41,7 +41,7 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
           type="button"
           (click)="app.toggleTheme()"
           [attr.aria-label]="app.t('تبديل الوضع الليلي', 'Toggle theme')"
-          class="w-8 h-8 rounded-lg flex items-center justify-center border border-white/25 bg-white/15 hover:bg-white/25 text-white backdrop-blur-md transition-colors cursor-pointer"
+          class="w-8 h-8 rounded-lg flex items-center justify-center border border-white/25 bg-[#061A4D]/65 hover:bg-[#061A4D]/80 text-white transition-colors cursor-pointer"
         >
           <lucide-icon [name]="app.theme() === 'light' ? 'Moon' : 'Sun'" [size]="16" />
         </button>
@@ -49,7 +49,7 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
 
       <!-- Centered Login Card -->
       <div class="relative z-10 w-full max-w-md mx-auto my-6">
-        <div class="bg-white/95 dark:bg-[#161B26]/95 backdrop-blur-xl border border-white/30 dark:border-[#323747] rounded-2xl shadow-2xl p-6 sm:p-8 animate-fade-in">
+        <div class="bg-white/[0.97] dark:bg-[#161B26]/[0.97] border border-white/30 dark:border-[#323747] rounded-2xl shadow-2xl p-6 sm:p-8 animate-fade-in">
           <div class="text-center mb-6">
             <div class="flex justify-center mb-4">
               <app-brand-logo size="lg" [onLightSurface]="true" imgClass="h-20 w-auto" />
@@ -124,6 +124,13 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
               </label>
             </div>
 
+            @if (errorMsg()) {
+              <div class="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-[#BA1A1A]/30 bg-[#BA1A1A]/10 text-[#BA1A1A] dark:text-[#FFB4AB] text-xs font-semibold">
+                <lucide-icon name="AlertCircle" [size]="15" />
+                <span>{{ errorMsg() }}</span>
+              </div>
+            }
+
             <button type="submit" [class]="btnPrimaryCls + ' w-full py-2.5 text-sm'">
               <span>{{ app.t('تسجيل الدخول', 'Sign In') }}</span>
               <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowLeft' : 'ArrowRight'" [size]="16" />
@@ -141,7 +148,8 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
 export class LoginComponent {
   readonly app = inject(AppStateService);
   readonly email = signal('admin@artech-pharma.com');
-  readonly password = signal('••••••••••••');
+  readonly password = signal('123456');
+  readonly errorMsg = signal('');
   readonly showPwd = signal(false);
   readonly remember = signal(true);
   readonly bgFailed = signal(false);
@@ -158,6 +166,10 @@ export class LoginComponent {
   });
 
   submit(): void {
-    this.app.loginAs(this.email(), false);
+    this.errorMsg.set('');
+    const res = this.app.authenticate(this.email(), false, this.password());
+    if (!res.ok) {
+      this.errorMsg.set(res.error || this.app.t('بيانات الدخول غير صحيحة', 'Invalid credentials'));
+    }
   }
 }

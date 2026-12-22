@@ -1,121 +1,587 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
+import { ReturnRecord } from '../../core/models/pharmacy.models';
 import { AppStateService } from '../../core/services/app-state.service';
-import { formatMoney } from '../../shared/utils/format';
+import { PrintService } from '../../core/services/print.service';
+import { formatMoney, uid } from '../../shared/utils/format';
+import { EntityPickerComponent, PickerItem } from '../../shared/components/entity-picker.component';
+import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
+import { PrintButtonComponent } from '../../shared/components/print-button.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
-import { btnPrimaryCls, btnSecondaryCls, cardCls, inputCls, tableTdCls, tableThCls } from '../../shared/utils/ui-classes';
+import {
+  btnDangerCls,
+  btnPrimaryCls,
+  btnSecondaryCls,
+  cardCls,
+  fieldErrorCls,
+  iconBtnCls,
+  iconBtnDangerCls,
+  iconBtnEditCls,
+  iconBtnViewCls,
+  inputCls,
+  inputErrorCls,
+  inputIconCls,
+  labelCls,
+  reqStarCls,
+  tableTdCls,
+  tableThCls,
+} from '../../shared/utils/ui-classes';
+
+interface DraftReturnLine {
+  id: string;
+  productId: string;
+  qty: number;
+  unitPrice: number;
+}
 
 @Component({
   selector: 'app-returns',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, EmptyStateComponent, ModalComponent, PageHeaderComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    FormsModule,
+    LucideAngularModule,
+    EntityPickerComponent,
+    SearchLookupButtonComponent,
+    PrintButtonComponent,
+    EmptyStateComponent,
+    KpiCardComponent,
+    ModalComponent,
+    PageHeaderComponent,
+  ],
   template: `
-    <div class="space-y-5">
-      <app-page-header
-        [title]="kind() === 'sale' ? app.t('مرتجعات المبيعات', 'Sales Returns') : app.t('مرتجعات المشتريات', 'Purchase Returns')"
-        [subtitle]="kind() === 'sale' ? app.t('يعيد الكمية للمخزون ويخصم القيمة من الخزينة', 'Restores stock and refunds from treasury') : app.t('يخصم الكمية من المخزون ويسترد القيمة للخزينة', 'Deducts stock and credits treasury')"
-      >
-        <div actions>
-          <button type="button" (click)="open.set(true)" [class]="btnPrimaryCls">
-            <lucide-icon name="Plus" [size]="16" />
-            <span>{{ app.t('تسجيل مرتجع جديد', 'New Return') }}</span>
-          </button>
-        </div>
-      </app-page-header>
+    @if (mode() === 'list') {
+      <div class="space-y-5">
+        <app-page-header
+          [title]="kind() === 'sale' ? app.t('مرتجعات المبيعات', 'Sales Returns') : app.t('مرتجعات المشتريات', 'Purchase Returns')"
+          [subtitle]="kind() === 'sale' ? app.t('تسجيل مرتجعات متعددة الأصناف مع حساب الخصم والضريبة وإعادة الرصيد للمخزون', 'Multi-item sales returns with discount, tax, and live stock sync') : app.t('تسجيل مرتجعات الموردين متعددة الأصناف مع حساب الخصم والضريبة واسترداد القيمة للخزينة', 'Multi-item purchase returns with discount, tax, and treasury credit')"
+        >
+          <div actions class="flex items-center gap-2 flex-wrap">
+            <app-print-button
+              [title]="kind() === 'sale' ? app.t('تقرير مرتجعات المبيعات', 'Sales Returns Report') : app.t('تقرير مرتجعات المشتريات', 'Purchase Returns Report')"
+              [headers]="reportHeaders()"
+              [rows]="exportRows()"
+              [showExcel]="true"
+            />
+            <button type="button" (click)="openNew()" [class]="btnPrimaryCls">
+              <lucide-icon name="Plus" [size]="16" />
+              <span>{{ app.t('تسجيل مرتجع جديد', 'New Return') }}</span>
+            </button>
+          </div>
+        </app-page-header>
 
-      <div [class]="cardCls + ' overflow-hidden'">
-        <div class="overflow-x-auto">
-          <table class="w-full">
-            <thead>
-              <tr>
-                <th [class]="tableThCls">{{ app.t('رقم السند', 'Return #') }}</th>
-                <th [class]="tableThCls">{{ app.t('الفاتورة المرجعية', 'Ref Invoice') }}</th>
-                <th [class]="tableThCls">{{ kind() === 'sale' ? app.t('العميل', 'Customer') : app.t('المورد', 'Supplier') }}</th>
-                <th [class]="tableThCls">{{ app.t('الصنف', 'Product') }}</th>
-                <th [class]="tableThCls">{{ app.t('الكمية', 'Qty') }}</th>
-                <th [class]="tableThCls">{{ app.t('القيمة', 'Amount') }}</th>
-                <th [class]="tableThCls">{{ app.t('السبب', 'Reason') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (rows().length === 0) {
-                <tr><td colspan="7"><app-empty-state icon="Search" [title]="app.t('لا توجد مرتجعات مسجلة', 'No returns recorded')" /></td></tr>
-              } @else {
-                @for (r of rows(); track r.id) {
-                  <tr>
-                    <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#84CFFF]'">{{ r.number }}</td>
-                    <td [class]="tableTdCls + ' font-data text-xs'">{{ r.refInvoiceNumber }}</td>
-                    <td [class]="tableTdCls + ' font-semibold'">{{ r.partyName }}</td>
-                    <td [class]="tableTdCls">{{ r.productName }}</td>
-                    <td [class]="tableTdCls + ' font-data font-bold'">{{ r.qty }}</td>
-                    <td [class]="tableTdCls + ' font-data font-bold'">{{ fmtMoney(r.amount) }}</td>
-                    <td [class]="tableTdCls + ' text-xs text-[#737686]'">{{ r.reason }}</td>
-                  </tr>
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <app-kpi-card [label]="app.t('عدد سندات المرتجع', 'Return Notes')" [value]="filtered().length" icon="Undo2" tone="blue" />
+          <app-kpi-card [label]="app.t('إجمالي الكميات المرتجعة', 'Returned Units')" [value]="totalQty()" icon="Boxes" tone="amber" />
+          <app-kpi-card [label]="app.t('إجمالي قيمة المرتجعات', 'Total Returned Value')" [value]="fmtMoney(totalValue())" icon="Banknote" tone="red" />
+        </div>
+
+        <!-- Search -->
+        <div [class]="cardCls + ' p-4'">
+          <div class="relative flex-1 max-w-lg">
+            <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-[#737686]">
+              <lucide-icon name="Search" [size]="16" class="flex items-center" />
+            </span>
+            <input type="text" [ngModel]="search()" (ngModelChange)="search.set($event)" [placeholder]="app.t('بحث برقم السند أو الفاتورة أو الطرف...', 'Search return #, invoice, or party...')" [class]="inputIconCls + ' pe-11'" />
+            <div class="absolute inset-y-0 end-1.5 flex items-center">
+              <app-search-lookup-button
+                [items]="returnLookupItems()"
+                [title]="app.t('دليل البحث في المرتجعات', 'Browse Return Notes')"
+                (picked)="search.set($event.label)"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div [class]="cardCls + ' overflow-hidden'">
+          <div class="overflow-x-auto">
+            <table class="w-full">
+              <thead>
+                <tr>
+                  <th [class]="tableThCls">{{ app.t('رقم السند', 'Return #') }}</th>
+                  <th [class]="tableThCls">{{ app.t('الفاتورة المرجعية', 'Ref Invoice') }}</th>
+                  <th [class]="tableThCls">{{ kind() === 'sale' ? app.t('العميل', 'Customer') : app.t('المورد', 'Supplier') }}</th>
+                  <th [class]="tableThCls">{{ app.t('الأصناف', 'Products') }}</th>
+                  <th [class]="tableThCls">{{ app.t('الكمية', 'Qty') }}</th>
+                  <th [class]="tableThCls">{{ app.t('القيمة النهائية', 'Amount') }}</th>
+                  <th [class]="tableThCls">{{ app.t('السبب', 'Reason') }}</th>
+                  <th [class]="tableThCls">{{ app.t('الإجراءات', 'Actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (filtered().length === 0) {
+                  <tr><td colspan="8"><app-empty-state icon="Undo2" [title]="app.t('لا توجد مرتجعات مسجلة', 'No returns recorded')" /></td></tr>
+                } @else {
+                  @for (r of filtered(); track r.id) {
+                    <tr class="odd:bg-transparent even:bg-[#F8FAFD] dark:even:bg-[#191E2B]/40 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
+                      <td [class]="tableTdCls + ' font-mono font-extrabold text-[#0057D9] dark:text-[#60A5FA] whitespace-nowrap'">{{ r.number }}</td>
+                      <td [class]="tableTdCls + ' font-mono text-xs whitespace-nowrap'">{{ r.refInvoiceNumber }}</td>
+                      <td [class]="tableTdCls + ' font-bold whitespace-nowrap'">{{ r.partyName }}</td>
+                      <td [class]="tableTdCls + ' whitespace-nowrap'">{{ r.productName }}</td>
+                      <td [class]="tableTdCls + ' font-mono font-bold whitespace-nowrap'">{{ r.qty }}</td>
+                      <td [class]="tableTdCls + ' font-mono font-extrabold text-[#BA1A1A] dark:text-[#FFB4AB] whitespace-nowrap'">{{ fmtMoney(r.amount) }}</td>
+                      <td [class]="tableTdCls + ' text-xs text-[#737686] max-w-[180px] truncate'">{{ r.reason }}</td>
+                      <td [class]="tableTdCls">
+                        <div class="flex items-center gap-1.5 whitespace-nowrap">
+                          <button type="button" (click)="previewRec.set(r)" [class]="iconBtnViewCls" [title]="app.t('معاينة', 'Preview')">
+                            <lucide-icon name="Eye" [size]="15" />
+                          </button>
+                          <button type="button" (click)="openEdit(r)" [class]="iconBtnEditCls" [title]="app.t('تعديل', 'Edit')">
+                            <lucide-icon name="Edit3" [size]="15" />
+                          </button>
+                          <button type="button" (click)="printReturn(r)" [class]="iconBtnCls" [title]="app.t('طباعة', 'Print')">
+                            <lucide-icon name="Printer" [size]="15" />
+                          </button>
+                          <button type="button" (click)="confirmDelete.set(r)" [class]="iconBtnDangerCls" [title]="app.t('حذف', 'Delete')">
+                            <lucide-icon name="Trash2" [size]="15" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
                 }
-              }
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
-
-      <app-modal [open]="open()" (closed)="open.set(false)" [title]="kind() === 'sale' ? app.t('تسجيل مرتجع مبيعات', 'Record Sales Return') : app.t('تسجيل مرتجع مشتريات', 'Record Purchase Return')">
-        <form id="ret-form" (ngSubmit)="submit()" class="space-y-3">
-          <div><label class="block text-xs font-semibold mb-1">{{ app.t('رقم الفاتورة المرجعية', 'Reference Invoice #') }}</label><input type="text" required name="ref" [(ngModel)]="refNum" [class]="inputCls + ' font-data'" /></div>
-          <div><label class="block text-xs font-semibold mb-1">{{ kind() === 'sale' ? app.t('اسم العميل', 'Customer') : app.t('اسم المورد', 'Supplier') }}</label><input type="text" required name="party" [(ngModel)]="party" [class]="inputCls" /></div>
-          <div class="grid grid-cols-3 gap-3">
-            <div class="col-span-2">
-              <label class="block text-xs font-semibold mb-1">{{ app.t('الصنف', 'Product') }}</label>
-              <select name="prod" [(ngModel)]="productId" [class]="inputCls">
-                @for (p of app.state().products; track p.id) {
-                  <option [value]="p.id">{{ p.nameAr }}</option>
-                }
-              </select>
+    } @else {
+      <!-- ===================== FULL-PAGE RETURN INVOICE STUDIO ===================== -->
+      <div class="space-y-5 pb-10">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#161B26] border border-[#DFE2F3] dark:border-[#272C3B] rounded-2xl px-5 py-4 shadow-sm">
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              (click)="mode.set('list')"
+              class="w-10 h-10 rounded-xl border border-[#DFE2F3] dark:border-[#323747] bg-[#F6F8FE] dark:bg-[#1D2230] hover:bg-[#0057D9] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowRight' : 'ArrowLeft'" [size]="18" />
+            </button>
+            <div>
+              <h1 class="text-lg sm:text-xl font-extrabold text-[#0B1739] dark:text-white flex items-center gap-2">
+                <lucide-icon name="Undo2" [size]="19" class="text-[#BA1A1A] dark:text-[#FFB4AB]" />
+                <span>{{ editingId() ? app.t('تعديل سند المرتجع', 'Edit Return Note') : (kind() === 'sale' ? app.t('تسجيل مرتجع مبيعات جديد', 'New Sales Return') : app.t('تسجيل مرتجع مشتريات جديد', 'New Purchase Return')) }}</span>
+              </h1>
+              <p class="text-xs text-[#64748B] mt-0.5">{{ app.t('الحقول المعلّمة بـ (*) إجبارية', 'Fields marked with (*) are required') }}</p>
             </div>
-            <div><label class="block text-xs font-semibold mb-1">{{ app.t('الكمية', 'Qty') }}</label><input type="number" min="1" required name="qty" [(ngModel)]="qty" [class]="inputCls + ' font-data'" /></div>
           </div>
-          <div><label class="block text-xs font-semibold mb-1">{{ app.t('سبب الإرجاع', 'Reason') }}</label><input type="text" required name="reason" [(ngModel)]="reason" [class]="inputCls" [placeholder]="app.t('مثال: قرب انتهاء الصلاحية', 'e.g. Near expiry')" /></div>
-        </form>
-        <div footer class="flex items-center gap-2">
-          <button type="button" (click)="open.set(false)" [class]="btnSecondaryCls">{{ app.t('إلغاء', 'Cancel') }}</button>
-          <button type="submit" form="ret-form" [class]="btnPrimaryCls">{{ app.t('اعتماد المرتجع', 'Save Return') }}</button>
+          <button type="button" (click)="mode.set('list')" [class]="btnSecondaryCls">
+            <lucide-icon name="X" [size]="15" />
+            <span>{{ app.t('العودة للسجل', 'Back to List') }}</span>
+          </button>
         </div>
-      </app-modal>
-    </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <!-- LEFT: Items Builder (7 cols) -->
+          <div class="xl:col-span-7 space-y-4">
+            <div [class]="cardCls + ' p-4 space-y-3'">
+              <h2 class="text-sm font-extrabold text-[#0B1739] dark:text-white flex items-center gap-2">
+                <lucide-icon name="ScanBarcode" [size]="17" class="text-[#0057D9]" />
+                {{ app.t('إضافة أصناف مرتجعة', 'Add Returned Items') }}
+              </h2>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <div class="sm:col-span-5 relative">
+                  <lucide-icon name="ScanBarcode" [size]="16" class="text-[#0057D9] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    [ngModel]="barcodeScan()"
+                    (ngModelChange)="barcodeScan.set($event)"
+                    (keydown.enter)="handleBarcodeScan()"
+                    [placeholder]="app.t('امسح الباركود + Enter...', 'Scan barcode + Enter...')"
+                    [class]="inputCls + ' ps-10 font-mono'"
+                    dir="ltr"
+                  />
+                </div>
+                <div class="sm:col-span-7">
+                  <app-entity-picker
+                    [items]="productPickerItems()"
+                    [value]="pickerProdId()"
+                    (itemSelected)="onPickerAdd($event)"
+                    [placeholder]="app.t('ابحث واختر صنفاً لإضافته...', 'Search product to add...')"
+                    [allowBarcodeScan]="true"
+                  />
+                </div>
+              </div>
+              @if (submitted() && lines().length === 0) {
+                <p [class]="fieldErrorCls"><lucide-icon name="AlertCircle" [size]="13" /> {{ app.t('أضف صنفاً واحداً على الأقل للمرتجع', 'Add at least one item') }}</p>
+              }
+            </div>
+
+            <div [class]="cardCls + ' overflow-hidden'">
+              <div class="px-4 py-3 bg-[#F6F8FE] dark:bg-[#1B2233] border-b border-[#E3E7F5] dark:border-[#272C3B] text-xs font-extrabold">
+                {{ app.t('قائمة الأصناف المرتجعة', 'Returned Line Items') }} ({{ lines().length }})
+              </div>
+              @if (lines().length === 0) {
+                <div class="py-14 text-center text-sm text-[#737686]">
+                  {{ app.t('لا توجد أصناف مضافة للمرتجع بعد', 'No items added yet') }}
+                </div>
+              } @else {
+                <div class="divide-y divide-[#EDEDF8] dark:divide-[#23293A]">
+                  @for (line of lines(); track line.id; let idx = $index) {
+                    <div class="p-4 flex flex-wrap sm:flex-nowrap items-end gap-3">
+                      <div class="flex-1 min-w-[160px]">
+                        <div class="font-bold text-sm">{{ prodName(line.productId) }}</div>
+                        <div class="text-[11px] font-mono text-[#64748B]">{{ prodBarcode(line.productId) }}</div>
+                      </div>
+                      <div class="w-24">
+                        <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('الكمية', 'Qty') }}<span [class]="reqStarCls">*</span></label>
+                        <input type="number" min="1" [ngModel]="line.qty" (ngModelChange)="updateLine(idx, 'qty', +$event || 1)" [class]="inputCls + ' py-1.5 text-xs font-mono text-center font-bold'" />
+                      </div>
+                      <div class="w-32">
+                        <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('سعر الوحدة', 'Unit Price') }}<span [class]="reqStarCls">*</span></label>
+                        <input type="number" min="0.01" step="0.01" [ngModel]="line.unitPrice" (ngModelChange)="updateLine(idx, 'unitPrice', +$event || 0)" [class]="inputCls + ' py-1.5 text-xs font-mono font-bold'" />
+                      </div>
+                      <div class="w-28 text-end font-mono text-sm font-extrabold text-[#BA1A1A] pb-2">
+                        {{ fmtMoney(line.qty * line.unitPrice) }}
+                      </div>
+                      <button type="button" (click)="removeLine(idx)" [class]="iconBtnDangerCls" [title]="app.t('حذف', 'Remove')">
+                        <lucide-icon name="Trash2" [size]="14" />
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- RIGHT: Summary Rail (5 cols) -->
+          <div class="xl:col-span-5 xl:sticky xl:top-4">
+            <div [class]="cardCls + ' overflow-hidden shadow-md'">
+              <div class="px-5 py-3.5 bg-gradient-to-l from-[#BA1A1A] to-[#7F1D1D] text-white font-extrabold text-sm flex items-center gap-2">
+                <lucide-icon name="Undo2" [size]="17" />
+                {{ app.t('بيانات وملخص المرتجع', 'Return Details & Summary') }}
+              </div>
+              <div class="p-5 space-y-4">
+                <div>
+                  <label [class]="labelCls">{{ app.t('رقم الفاتورة المرجعية', 'Reference Invoice #') }}<span [class]="reqStarCls">*</span></label>
+                  <input
+                    type="text"
+                    [ngModel]="refNum()"
+                    (ngModelChange)="refNum.set($event)"
+                    [class]="inputCls + ' font-mono' + (submitted() && !refNum().trim() ? ' ' + inputErrorCls : '')"
+                  />
+                  @if (submitted() && !refNum().trim()) {
+                    <p [class]="fieldErrorCls"><lucide-icon name="AlertCircle" [size]="12" /> {{ app.t('رقم الفاتورة المرجعية مطلوب', 'Reference invoice is required') }}</p>
+                  }
+                </div>
+
+                <div>
+                  <label [class]="labelCls">{{ kind() === 'sale' ? app.t('العميل', 'Customer') : app.t('المورد', 'Supplier') }}<span [class]="reqStarCls">*</span></label>
+                  <app-entity-picker
+                    [items]="partyPickerItems()"
+                    [value]="selectedPartyId()"
+                    (itemSelected)="onPartySelected($event)"
+                    [placeholder]="kind() === 'sale' ? app.t('اختر العميل...', 'Select customer...') : app.t('اختر المورد...', 'Select supplier...')"
+                    [invalid]="submitted() && !party().trim()"
+                  />
+                  @if (submitted() && !party().trim()) {
+                    <p [class]="fieldErrorCls"><lucide-icon name="AlertCircle" [size]="12" /> {{ app.t('يرجى تحديد اسم الطرف', 'Party is required') }}</p>
+                  }
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label [class]="labelCls">{{ app.t('قيمة الخصم', 'Discount') }}</label>
+                    <input type="number" min="0" step="0.5" [ngModel]="discount()" (ngModelChange)="discount.set(+$event || 0)" [class]="inputCls + ' font-mono font-bold'" />
+                  </div>
+                  <div>
+                    <label [class]="labelCls">{{ app.t('الضريبة %', 'VAT %') }}</label>
+                    <input type="number" min="0" max="30" step="0.5" [ngModel]="taxRate()" (ngModelChange)="taxRate.set(+$event || 0)" [class]="inputCls + ' font-mono font-bold'" />
+                  </div>
+                </div>
+
+                <div>
+                  <label [class]="labelCls">{{ app.t('سبب الإرجاع', 'Return Reason') }}<span [class]="reqStarCls">*</span></label>
+                  <textarea
+                    rows="2"
+                    [ngModel]="reason()"
+                    (ngModelChange)="reason.set($event)"
+                    [placeholder]="app.t('مثال: قرب انتهاء الصلاحية / تلف عبوة', 'e.g. Near expiry / damaged package')"
+                    [class]="inputCls + (submitted() && !reason().trim() ? ' ' + inputErrorCls : '')"
+                  ></textarea>
+                  @if (submitted() && !reason().trim()) {
+                    <p [class]="fieldErrorCls"><lucide-icon name="AlertCircle" [size]="12" /> {{ app.t('سبب الإرجاع مطلوب', 'Return reason is required') }}</p>
+                  }
+                </div>
+
+                <div class="rounded-xl bg-[#F6F8FE] dark:bg-[#0F131D] border border-[#E3E7F5] dark:border-[#272C3B] p-4 space-y-2 text-xs">
+                  <div class="flex justify-between"><span class="text-[#64748B]">{{ app.t('المجموع الفرعي', 'Subtotal') }}</span><span class="font-mono font-bold">{{ fmtMoney(summary().subtotal) }}</span></div>
+                  <div class="flex justify-between"><span class="text-[#64748B]">{{ app.t('الخصم', 'Discount') }}</span><span class="font-mono font-bold text-[#BA1A1A]">-{{ fmtMoney(summary().discount) }}</span></div>
+                  <div class="flex justify-between"><span class="text-[#64748B]">{{ app.t('الضريبة', 'VAT') }}</span><span class="font-mono font-bold">{{ fmtMoney(summary().taxAmount) }}</span></div>
+                  <div class="flex justify-between pt-2 border-t border-dashed border-[#CBD5E1] text-base font-extrabold">
+                    <span>{{ app.t('صافي المرتجع', 'Return Total') }}</span>
+                    <span class="font-mono text-[#BA1A1A] dark:text-[#FFB4AB]">{{ fmtMoney(summary().grandTotal) }}</span>
+                  </div>
+                </div>
+
+                <button type="button" (click)="submit()" [class]="btnDangerCls + ' w-full py-3 rounded-xl text-sm font-extrabold'">
+                  <lucide-icon name="Save" [size]="16" />
+                  <span>{{ editingId() ? app.t('حفظ التعديلات', 'Update Return') : app.t('اعتماد وحفظ المرتجع', 'Save Return Note') }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Preview Return Modal -->
+    <app-modal [open]="!!previewRec()" (closed)="previewRec.set(null)" [title]="previewRec() ? app.t('معاينة سند المرتجع ', 'Return Preview ') + previewRec()!.number : ''" [subtitle]="previewRec()?.partyName || ''" icon="Undo2" size="md">
+      @if (previewRec(); as r) {
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="rounded-lg bg-white dark:bg-[#161B26] border border-[#DFE2F3] p-3"><div class="text-[#737686]">{{ app.t('الفاتورة المرجعية', 'Ref Invoice') }}</div><div class="font-mono font-bold mt-0.5">{{ r.refInvoiceNumber }}</div></div>
+            <div class="rounded-lg bg-white dark:bg-[#161B26] border border-[#DFE2F3] p-3"><div class="text-[#737686]">{{ app.t('التاريخ', 'Date') }}</div><div class="font-mono font-bold mt-0.5">{{ r.date }}</div></div>
+          </div>
+          <div class="overflow-x-auto border border-[#DFE2F3] dark:border-[#272C3B] rounded-xl bg-white dark:bg-[#161B26]">
+            <table class="w-full">
+              <thead>
+                <tr>
+                  <th [class]="tableThCls">{{ app.t('الصنف', 'Product') }}</th>
+                  <th [class]="tableThCls">{{ app.t('الكمية', 'Qty') }}</th>
+                  <th [class]="tableThCls">{{ app.t('السعر', 'Unit Price') }}</th>
+                  <th [class]="tableThCls">{{ app.t('الإجمالي', 'Total') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (it of (r.items?.length ? r.items : [{ productId: r.productId, nameAr: r.productName, qty: r.qty, unitPrice: r.amount / Math.max(1, r.qty) }]); track $index) {
+                  <tr>
+                    <td [class]="tableTdCls + ' font-semibold'">{{ it.nameAr }}</td>
+                    <td [class]="tableTdCls + ' font-mono font-bold'">{{ it.qty }}</td>
+                    <td [class]="tableTdCls + ' font-mono'">{{ fmtMoney(it.unitPrice) }}</td>
+                    <td [class]="tableTdCls + ' font-mono font-bold'">{{ fmtMoney(it.qty * it.unitPrice) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="flex justify-between text-xs pt-1">
+            <span class="text-[#737686]">{{ app.t('السبب:', 'Reason:') }} <strong>{{ r.reason }}</strong></span>
+            <span class="font-mono font-extrabold text-sm text-[#BA1A1A]">{{ fmtMoney(r.amount) }}</span>
+          </div>
+        </div>
+      }
+      <div footer class="flex items-center gap-2">
+        <button type="button" (click)="previewRec.set(null)" [class]="btnSecondaryCls">{{ app.t('إغلاق', 'Close') }}</button>
+        <button type="button" (click)="printReturn(previewRec()!)" [class]="btnPrimaryCls">
+          <lucide-icon name="Printer" [size]="15" />
+          <span>{{ app.t('طباعة السند', 'Print') }}</span>
+        </button>
+      </div>
+    </app-modal>
+
+    <!-- Confirm Delete Modal -->
+    <app-modal [open]="!!confirmDelete()" (closed)="confirmDelete.set(null)" [title]="app.t('تأكيد حذف سند المرتجع', 'Confirm Delete')" icon="Trash2" size="sm">
+      @if (confirmDelete(); as r) {
+        <p class="text-sm text-[#424654] dark:text-[#C3C6D7]">
+          {{ app.t('هل أنت متأكد من حذف سند المرتجع', 'Delete return note') }} <strong class="font-mono">{{ r.number }}</strong>؟
+        </p>
+      }
+      <div footer class="flex items-center gap-2">
+        <button type="button" (click)="confirmDelete.set(null)" [class]="btnSecondaryCls">{{ app.t('إلغاء', 'Cancel') }}</button>
+        <button type="button" (click)="executeDelete()" [class]="btnDangerCls">{{ app.t('تأكيد الحذف', 'Delete') }}</button>
+      </div>
+    </app-modal>
   `,
 })
 export class ReturnsComponent implements OnInit {
+  readonly Math = Math;
   readonly app = inject(AppStateService);
   private readonly route = inject(ActivatedRoute);
-  readonly kind = signal<'sale' | 'purchase'>('sale');
-  readonly open = signal(false);
+  private readonly printService = inject(PrintService);
 
-  refNum = '';
-  party = '';
-  productId = this.app.state().products[0]?.id || 'p-1';
-  qty = '1';
-  reason = '';
+  readonly mode = signal<'list' | 'form'>('list');
+  readonly kind = signal<'sale' | 'purchase'>('sale');
+  readonly search = signal('');
+  readonly editingId = signal<string | null>(null);
+  readonly previewRec = signal<ReturnRecord | null>(null);
+  readonly confirmDelete = signal<ReturnRecord | null>(null);
+  readonly submitted = signal(false);
+
+  readonly refNum = signal('');
+  readonly party = signal('');
+  readonly selectedPartyId = signal('');
+  readonly discount = signal(0);
+  readonly taxRate = signal(0);
+  readonly reason = signal('');
+  readonly lines = signal<DraftReturnLine[]>([]);
+  readonly barcodeScan = signal('');
+  readonly pickerProdId = signal('');
 
   readonly cardCls = cardCls;
   readonly tableThCls = tableThCls;
   readonly tableTdCls = tableTdCls;
   readonly btnPrimaryCls = btnPrimaryCls;
   readonly btnSecondaryCls = btnSecondaryCls;
+  readonly btnDangerCls = btnDangerCls;
+  readonly iconBtnCls = iconBtnCls;
+  readonly iconBtnViewCls = iconBtnViewCls;
+  readonly iconBtnEditCls = iconBtnEditCls;
+  readonly iconBtnDangerCls = iconBtnDangerCls;
   readonly inputCls = inputCls;
+  readonly inputErrorCls = inputErrorCls;
+  readonly inputIconCls = inputIconCls;
+  readonly labelCls = labelCls;
+  readonly reqStarCls = reqStarCls;
+  readonly fieldErrorCls = fieldErrorCls;
 
-  readonly rows = computed(() => this.app.state().returns.filter((r) => r.kind === this.kind()));
+  readonly filtered = computed(() => {
+    const q = this.search().trim().toLowerCase();
+    return this.app
+      .state()
+      .returns.filter((r) => r.kind === this.kind())
+      .filter((r) => !q || r.number.toLowerCase().includes(q) || r.refInvoiceNumber.toLowerCase().includes(q) || r.partyName.toLowerCase().includes(q) || r.productName.toLowerCase().includes(q));
+  });
+
+  readonly productPickerItems = computed<PickerItem[]>(() =>
+    this.app.state().products.map((p) => ({
+      id: p.id,
+      label: p.nameAr,
+      sublabel: p.nameEn,
+      barcode: p.barcode,
+      extraCodes: [p.gtin || '', ...(p.extraBarcodes || []).map((b) => b.code)].filter(Boolean),
+      meta: this.fmtMoney(this.kind() === 'sale' ? p.sellPrice : p.buyPrice),
+    }))
+  );
+
+  readonly partyPickerItems = computed<PickerItem[]>(() => {
+    if (this.kind() === 'sale') {
+      return this.app.state().customers.map((c) => ({ id: c.id, label: c.name, sublabel: c.phone }));
+    }
+    return this.app.state().suppliers.map((s) => ({ id: s.id, label: s.name, sublabel: s.phone }));
+  });
+
+  readonly returnLookupItems = computed<PickerItem[]>(() =>
+    this.filtered().map((r) => ({ id: r.id, label: r.number, sublabel: r.partyName, badge: r.refInvoiceNumber, meta: this.fmtMoney(r.amount) }))
+  );
+
+  readonly reportHeaders = computed(() => [
+    this.app.t('رقم السند', 'Return #'),
+    this.app.t('الفاتورة المرجعية', 'Ref Invoice'),
+    this.app.t('الطرف', 'Party'),
+    this.app.t('الأصناف', 'Products'),
+    this.app.t('الكمية', 'Qty'),
+    this.app.t('القيمة', 'Amount'),
+    this.app.t('السبب', 'Reason'),
+  ]);
+
+  readonly exportRows = computed(() =>
+    this.filtered().map((r) => [r.number, r.refInvoiceNumber, r.partyName, r.productName, r.qty, r.amount, r.reason])
+  );
+
+  readonly totalQty = computed(() => this.filtered().reduce((s, r) => s + r.qty, 0));
+  readonly totalValue = computed(() => this.filtered().reduce((s, r) => s + r.amount, 0));
+
+  readonly summary = computed(() => {
+    const subtotal = this.lines().reduce((s, l) => s + (l.qty || 0) * (l.unitPrice || 0), 0);
+    const discount = Math.max(0, Math.min(subtotal, this.discount()));
+    const taxAmount = ((subtotal - discount) * Math.max(0, this.taxRate())) / 100;
+    return { subtotal, discount, taxAmount, grandTotal: Math.max(0, subtotal - discount + taxAmount) };
+  });
 
   ngOnInit(): void {
     this.route.data.subscribe((d) => {
-      const k = d['kind'] === 'purchase' ? 'purchase' : 'sale';
-      this.kind.set(k);
-      const s = this.app.state();
-      this.refNum = k === 'sale' ? s.sales[0]?.number || 'INV-2026-8412' : s.purchases[0]?.number || 'PUR-2026-4410';
-      this.party = k === 'sale' ? s.customers[1]?.name || '' : s.suppliers[0]?.name || '';
+      this.kind.set(d['kind'] === 'purchase' ? 'purchase' : 'sale');
     });
+  }
+
+  prodName(id: string): string {
+    return this.app.state().products.find((p) => p.id === id)?.nameAr || id;
+  }
+
+  prodBarcode(id: string): string {
+    return this.app.state().products.find((p) => p.id === id)?.barcode || '';
+  }
+
+  onPartySelected(item: PickerItem | null): void {
+    this.selectedPartyId.set(item?.id || '');
+    this.party.set(item?.label || '');
+  }
+
+  addProductById(productId: string): void {
+    const prod = this.app.state().products.find((p) => p.id === productId);
+    if (!prod) return;
+    const price = this.kind() === 'sale' ? prod.sellPrice : prod.buyPrice;
+    this.lines.update((list) => [...list, { id: uid('rl'), productId: prod.id, qty: 1, unitPrice: price || 10 }]);
+  }
+
+  handleBarcodeScan(): void {
+    const code = this.barcodeScan().trim().toLowerCase();
+    if (!code) return;
+    const found = this.app.state().products.find(
+      (p) =>
+        p.barcode.toLowerCase() === code ||
+        p.gtin?.toLowerCase() === code ||
+        (p.extraBarcodes?.some((b) => b.code.toLowerCase() === code) ?? false) ||
+        p.nameAr.toLowerCase().includes(code)
+    );
+    if (found) {
+      this.addProductById(found.id);
+      this.barcodeScan.set('');
+    } else {
+      this.app.notify(this.app.t('لم يتم العثور على الصنف', 'Product not found'), 'warning');
+    }
+  }
+
+  onPickerAdd(item: PickerItem | null): void {
+    if (!item) return;
+    this.addProductById(item.id);
+    this.pickerProdId.set('');
+  }
+
+  openNew(): void {
+    const s = this.app.state();
+    this.editingId.set(null);
+    this.refNum.set(this.kind() === 'sale' ? s.sales[0]?.number || 'INV-2026-8412' : s.purchases[0]?.number || 'PUR-2026-4410');
+    if (this.kind() === 'sale') {
+      const c = s.customers[1] || s.customers[0];
+      this.selectedPartyId.set(c?.id || '');
+      this.party.set(c?.name || '');
+    } else {
+      const sup = s.suppliers[0];
+      this.selectedPartyId.set(sup?.id || '');
+      this.party.set(sup?.name || '');
+    }
+    this.discount.set(0);
+    this.taxRate.set(this.app.countryProfile().vatRate);
+    this.reason.set('');
+    this.lines.set([]);
+    this.submitted.set(false);
+    this.mode.set('form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  openEdit(r: ReturnRecord): void {
+    this.editingId.set(r.id);
+    this.refNum.set(r.refInvoiceNumber);
+    this.party.set(r.partyName);
+    this.selectedPartyId.set('');
+    this.discount.set(r.discount || 0);
+    this.taxRate.set(r.taxRate || 0);
+    this.reason.set(r.reason);
+    this.lines.set(
+      r.items?.length
+        ? r.items.map((i) => ({ id: uid('rl'), productId: i.productId, qty: i.qty, unitPrice: i.unitPrice }))
+        : [{ id: uid('rl'), productId: r.productId, qty: r.qty, unitPrice: r.amount / Math.max(1, r.qty) }]
+    );
+    this.submitted.set(false);
+    this.mode.set('form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  removeLine(idx: number): void {
+    this.lines.update((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  updateLine<K extends keyof DraftReturnLine>(idx: number, key: K, val: DraftReturnLine[K]): void {
+    this.lines.update((prev) => prev.map((l, i) => (i === idx ? { ...l, [key]: val } : l)));
   }
 
   fmtMoney(v: number): string {
@@ -123,8 +589,55 @@ export class ReturnsComponent implements OnInit {
   }
 
   submit(): void {
-    this.app.recordReturn(this.kind(), this.refNum, this.party || this.app.t('عام', 'General'), this.productId, Math.max(1, parseInt(this.qty, 10) || 1), this.reason || this.app.t('إرجاع اعتيادي', 'Standard return'));
-    this.open.set(false);
-    this.reason = '';
+    this.submitted.set(true);
+    if (!this.refNum().trim() || !this.party().trim() || !this.reason().trim() || this.lines().length === 0) {
+      this.app.notify(this.app.t('يرجى إكمال جميع الحقول الإجبارية وإضافة صنف واحد على الأقل', 'Complete required (*) fields and add at least one item'), 'warning');
+      return;
+    }
+    const prods = this.app.state().products;
+    const items = this.lines()
+      .filter((l) => l.qty > 0)
+      .map((l) => ({
+        productId: l.productId,
+        nameAr: prods.find((p) => p.id === l.productId)?.nameAr || l.productId,
+        qty: l.qty,
+        unitPrice: l.unitPrice,
+      }));
+    const sum = this.summary();
+    const payload = {
+      kind: this.kind(),
+      refInvoiceNumber: this.refNum().trim(),
+      partyName: this.party().trim(),
+      items,
+      discount: sum.discount,
+      taxRate: this.taxRate(),
+      taxAmount: sum.taxAmount,
+      reason: this.reason().trim(),
+    };
+    const eid = this.editingId();
+    if (eid) this.app.updateReturn(eid, payload);
+    else this.app.recordMultiReturn(payload);
+    this.mode.set('list');
+  }
+
+  executeDelete(): void {
+    const t = this.confirmDelete();
+    if (t) this.app.deleteReturn(t.id);
+    this.confirmDelete.set(null);
+  }
+
+  printReturn(r: ReturnRecord): void {
+    const items = r.items?.length ? r.items : [{ productId: r.productId, nameAr: r.productName, qty: r.qty, unitPrice: r.amount / Math.max(1, r.qty) }];
+    this.printService.printReport({
+      title: this.app.t(`سند مرتجع رقم ${r.number}`, `Return Note ${r.number}`),
+      subtitle: `${r.partyName} · ${r.refInvoiceNumber} · ${r.date}`,
+      kpis: [
+        { label: this.app.t('الخصم', 'Discount'), value: this.fmtMoney(r.discount || 0) },
+        { label: this.app.t('الضريبة', 'Tax'), value: this.fmtMoney(r.taxAmount || 0) },
+        { label: this.app.t('صافي المرتجع', 'Total'), value: this.fmtMoney(r.amount) },
+      ],
+      headers: [this.app.t('الصنف', 'Product'), this.app.t('الكمية', 'Qty'), this.app.t('سعر الوحدة', 'Unit Price'), this.app.t('الإجمالي', 'Total')],
+      rows: items.map((it) => [it.nameAr, it.qty, this.fmtMoney(it.unitPrice), this.fmtMoney(it.qty * it.unitPrice)]),
+    });
   }
 }

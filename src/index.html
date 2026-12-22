@@ -22,9 +22,118 @@
       href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="icon" type="image/png" href="assets/images/artech_logo_transparent.png" />
+    <link rel="icon" type="image/png" href="assets/images/artech_emblem_transparent.png" />
+    <style>
+      #app-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(15, 23, 42, 0.55);
+        font-family: "Cairo", system-ui, -apple-system, sans-serif;
+      }
+      #app-splash .splash-card {
+        width: min(360px, 90vw);
+        background: linear-gradient(180deg, #041942 0%, #020E26 100%);
+        border: 1px solid rgba(0, 148, 255, 0.38);
+        border-radius: 20px;
+        padding: 34px 28px 28px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        box-shadow: 0 24px 60px rgba(2, 10, 28, 0.55), 0 0 0 1px rgba(56, 225, 255, 0.08) inset;
+      }
+      #app-splash .splash-ring-wrap {
+        position: relative;
+        width: 96px;
+        height: 96px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 18px;
+      }
+      #app-splash .splash-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        border: 2.5px solid rgba(56, 225, 255, 0.14);
+        border-top-color: #0066FF;
+        border-right-color: #00B8FF;
+        border-bottom-color: #38E1FF;
+        animation: artechSpin 950ms linear infinite;
+      }
+      #app-splash .splash-badge {
+        width: 68px;
+        height: 68px;
+        border-radius: 18px;
+        background: #FFFFFF;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 7px;
+        box-shadow: 0 8px 24px rgba(0, 102, 255, 0.25);
+      }
+      #app-splash .splash-badge img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      #app-splash .splash-title {
+        color: #FFFFFF;
+        font-size: 16px;
+        font-weight: 700;
+        margin: 0 0 4px;
+      }
+      #app-splash .splash-sub {
+        color: #7DD3FC;
+        font-size: 12px;
+        font-weight: 600;
+        margin: 0 0 20px;
+      }
+      #app-splash .splash-track {
+        width: 100%;
+        height: 4px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+        position: relative;
+      }
+      #app-splash .splash-bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 44%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #0057D9 0%, #00B8FF 55%, #7CE8FF 100%);
+        animation: artechBar 1100ms ease-in-out infinite;
+      }
+      @keyframes artechSpin {
+        to { transform: rotate(360deg); }
+      }
+      @keyframes artechBar {
+        0% { right: -44%; }
+        100% { right: 100%; }
+      }
+    </style>
   </head>
   <body>
-    <app-root></app-root>
+    <app-root>
+      <div id="app-splash" aria-label="Loading">
+        <div class="splash-card">
+          <div class="splash-ring-wrap">
+            <div class="splash-ring"></div>
+            <div class="splash-badge">
+              <img src="assets/images/artech_emblem_transparent.png" alt="ARTech" />
+            </div>
+          </div>
+          <div class="splash-title">جاري تحميل النظام...</div>
+          <div class="splash-sub">ARTech Pharmacy System</div>
+          <div class="splash-track"><div class="splash-bar"></div></div>
+        </div>
+      </div>
+    </app-root>
   </body>
 </html>

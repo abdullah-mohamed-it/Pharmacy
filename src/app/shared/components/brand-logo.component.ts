@@ -23,13 +23,13 @@ import { ARTECH_ICON_DARK_URL, ARTECH_LOGO_DARK_URL, ARTECH_LOGO_URL } from '../
         class="block object-contain select-none shrink-0 drop-shadow-[0_2px_10px_rgba(0,196,255,0.35)]"
         [class]="plainClasses()"
       />
-    } @else if (onLightSurface()) {
+    } @else if (forceLight() || onLightSurface()) {
       <img
-        [src]="app.theme() === 'dark' ? darkLogoUrl : lightLogoUrl"
+        [src]="forceLight() || app.theme() !== 'dark' ? lightLogoUrl : darkLogoUrl"
         alt="ARTech Pharmacy System"
         referrerpolicy="no-referrer"
         (error)="errored.set(true)"
-        class="block object-contain select-none shrink-0"
+        class="block max-w-full max-h-full object-contain select-none shrink-0"
         [class]="plainClasses()"
       />
     } @else {
@@ -38,7 +38,7 @@ import { ARTECH_ICON_DARK_URL, ARTECH_LOGO_DARK_URL, ARTECH_LOGO_URL } from '../
         alt="ARTech"
         referrerpolicy="no-referrer"
         (error)="errored.set(true)"
-        class="block object-contain select-none shrink-0 drop-shadow-[0_2px_10px_rgba(0,196,255,0.3)]"
+        class="block max-w-full max-h-full object-contain select-none shrink-0 drop-shadow-[0_2px_10px_rgba(0,196,255,0.3)]"
         [class]="plainClasses()"
       />
     }
@@ -49,6 +49,7 @@ export class BrandLogoComponent {
   readonly size = input<'badge' | 'sm' | 'md' | 'lg'>('md');
   readonly variant = input<'full' | 'icon'>('full');
   readonly onLightSurface = input<boolean>(false);
+  readonly forceLight = input<boolean>(false);
   readonly imgClass = input<string>('');
   readonly errored = signal(false);
   readonly lightLogoUrl = ARTECH_LOGO_URL;

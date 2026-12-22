@@ -1,16 +1,50 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { LucideAngularModule } from 'lucide-angular';
+import { PaymentMethod } from '../../core/models/pharmacy.models';
 import { AppStateService } from '../../core/services/app-state.service';
+import { KpiCardComponent } from '../../shared/components/kpi-card.component';
+import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
-import { btnSecondaryCls, cardCls, tableTdCls, tableThCls } from '../../shared/utils/ui-classes';
+import { uid } from '../../shared/utils/format';
+import {
+  btnDangerCls,
+  btnPrimaryCls,
+  btnSecondaryCls,
+  cardCls,
+  iconBtnDangerCls,
+  iconBtnEditCls,
+  iconBtnViewCls,
+  inputCls,
+  tableTdCls,
+  tableThCls,
+} from '../../shared/utils/ui-classes';
 
 @Component({
   selector: 'app-payment-methods',
   standalone: true,
-  imports: [PageHeaderComponent, StatusLabelComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent],
   template: `
     <div class="space-y-5">
-      <app-page-header [title]="app.t('طرق الدفع وبوابات التحصيل', 'Payment Methods')" />
+      <app-page-header
+        [title]="app.t('طرق الدفع وبوابات التحصيل', 'Payment Methods')"
+        [subtitle]="app.t('تهيئة وسائل التحصيل النقدي والإلكتروني والتأمين ورسوم كل وسيلة', 'Configure cash, card, wallet, credit, and insurance methods')"
+      >
+        <div actions>
+          <button type="button" (click)="openAdd()" [class]="btnPrimaryCls">
+            <lucide-icon name="Plus" [size]="16" />
+            <span>{{ app.t('إضافة طريقة دفع', 'Add Method') }}</span>
+          </button>
+        </div>
+      </app-page-header>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <app-kpi-card [label]="app.t('إجمالي الوسائل', 'Total Methods')" [value]="app.state().paymentMethods.length" icon="CreditCard" tone="blue" />
+        <app-kpi-card [label]="app.t('الوسائل المفعلة', 'Active Methods')" [value]="activeCount()" icon="CheckCircle2" tone="green" />
+        <app-kpi-card [label]="app.t('متوسط رسوم الخدمة', 'Avg Fee %')" [value]="avgFee() + '%'" icon="Percent" tone="amber" />
+      </div>
 
       <div [class]="cardCls + ' overflow-hidden'">
         <div class="overflow-x-auto">
@@ -18,32 +52,45 @@ import { btnSecondaryCls, cardCls, tableTdCls, tableThCls } from '../../shared/u
             <thead>
               <tr>
                 <th [class]="tableThCls">{{ app.t('الوسيلة', 'Method') }}</th>
+                <th [class]="tableThCls">{{ app.t('النوع', 'Type') }}</th>
                 <th [class]="tableThCls">{{ app.t('الحساب المرتبط', 'Linked Account') }}</th>
                 <th [class]="tableThCls">{{ app.t('رسوم الخدمة', 'Fee %') }}</th>
                 <th [class]="tableThCls">{{ app.t('الحالة', 'Status') }}</th>
-                <th [class]="tableThCls">{{ app.t('تحكم', 'Action') }}</th>
+                <th [class]="tableThCls">{{ app.t('إجراءات', 'Actions') }}</th>
               </tr>
             </thead>
             <tbody>
               @for (pm of app.state().paymentMethods; track pm.id) {
-                <tr>
-                  <td [class]="tableTdCls + ' font-semibold'">{{ pm.nameAr }}</td>
-                  <td [class]="tableTdCls">{{ pm.accountName }}</td>
-                  <td [class]="tableTdCls + ' font-data'">{{ pm.feePercent }}%</td>
+                <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                   <td [class]="tableTdCls">
-                    <app-status-label
-                      [tone]="pm.active ? 'success' : 'neutral'"
-                      [label]="pm.active ? app.t('مفعل', 'Active') : app.t('معطل', 'Disabled')"
-                    />
+                    <div class="font-semibold">{{ pm.nameAr }}</div>
+                    <div class="text-xs text-[#737686]">{{ pm.nameEn }}</div>
                   </td>
                   <td [class]="tableTdCls">
-                    <button
-                      type="button"
-                      (click)="toggleActive(pm.id)"
-                      [class]="btnSecondaryCls + ' px-3 py-1 text-xs'"
-                    >
-                      {{ pm.active ? app.t('تعطيل', 'Disable') : app.t('تفعيل', 'Enable') }}
+                    <app-status-label tone="info" [label]="typeLabel(pm.type)" />
+                  </td>
+                  <td [class]="tableTdCls">{{ pm.accountName }}</td>
+                  <td [class]="tableTdCls + ' font-data font-semibold'">{{ pm.feePercent }}%</td>
+                  <td [class]="tableTdCls">
+                    <button type="button" (click)="toggleActive(pm.id)" class="cursor-pointer">
+                      <app-status-label
+                        [tone]="pm.active ? 'success' : 'neutral'"
+                        [label]="pm.active ? app.t('مفعل', 'Active') : app.t('معطل', 'Disabled')"
+                      />
                     </button>
+                  </td>
+                  <td [class]="tableTdCls">
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" (click)="previewTarget.set(pm)" [class]="iconBtnViewCls" [title]="app.t('معاينة', 'Preview')" [attr.aria-label]="app.t('معاينة', 'Preview')">
+                        <lucide-icon name="Eye" [size]="15" />
+                      </button>
+                      <button type="button" (click)="openEdit(pm)" [class]="iconBtnEditCls" [title]="app.t('تعديل', 'Edit')" [attr.aria-label]="app.t('تعديل', 'Edit')">
+                        <lucide-icon name="Edit3" [size]="15" />
+                      </button>
+                      <button type="button" (click)="confirmDelete.set(pm)" [class]="iconBtnDangerCls" [title]="app.t('حذف', 'Delete')" [attr.aria-label]="app.t('حذف', 'Delete')">
+                        <lucide-icon name="Trash2" [size]="15" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               }
@@ -51,23 +98,198 @@ import { btnSecondaryCls, cardCls, tableTdCls, tableThCls } from '../../shared/u
           </table>
         </div>
       </div>
+
+      <app-modal [open]="open()" (closed)="open.set(false)" [title]="editingId() ? app.t('تعديل طريقة الدفع', 'Edit Method') : app.t('إضافة طريقة دفع', 'Add Method')" size="sm">
+        <form id="pm-f" (ngSubmit)="save()" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">{{ app.t('الاسم بالعربية', 'Arabic Name') }}</label>
+            <input required name="nameAr" [ngModel]="nameAr()" (ngModelChange)="nameAr.set($event)" [class]="inputCls" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">{{ app.t('الاسم بالإنجليزية', 'English Name') }}</label>
+            <input name="nameEn" [ngModel]="nameEn()" (ngModelChange)="nameEn.set($event)" [class]="inputCls" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">{{ app.t('النوع', 'Type') }}</label>
+              <select name="type" [ngModel]="type()" (ngModelChange)="type.set($event)" [class]="inputCls">
+                <option value="cash">{{ app.t('نقدي', 'Cash') }}</option>
+                <option value="card">{{ app.t('بطاقة بنكية', 'Card') }}</option>
+                <option value="wallet">{{ app.t('محفظة إلكترونية', 'Wallet') }}</option>
+                <option value="credit">{{ app.t('آجل', 'Credit') }}</option>
+                <option value="insurance">{{ app.t('تأمين طبي', 'Insurance') }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">{{ app.t('رسوم الخدمة %', 'Fee %') }}</label>
+              <input type="number" min="0" max="100" step="0.1" name="fee" [ngModel]="feePercent()" (ngModelChange)="feePercent.set($event)" [class]="inputCls + ' font-data'" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">{{ app.t('الحساب المرتبط', 'Linked Account') }}</label>
+            <input name="acc" [ngModel]="accountName()" (ngModelChange)="accountName.set($event)" [class]="inputCls" />
+          </div>
+        </form>
+        <div footer class="flex items-center gap-2">
+          <button type="button" (click)="open.set(false)" [class]="btnSecondaryCls">{{ app.t('إلغاء', 'Cancel') }}</button>
+          <button type="submit" form="pm-f" [class]="btnPrimaryCls">
+            <lucide-icon name="Save" [size]="15" />
+            <span>{{ app.t('حفظ', 'Save') }}</span>
+          </button>
+        </div>
+      </app-modal>
+
+      <app-modal [open]="!!confirmDelete()" (closed)="confirmDelete.set(null)" [title]="app.t('تأكيد الحذف', 'Confirm Delete')" size="sm">
+        @if (confirmDelete(); as target) {
+          <p class="text-sm text-[#424654] dark:text-[#C3C6D7]">
+            {{ app.t('هل أنت متأكد من حذف طريقة الدفع', 'Delete payment method') }} <strong>{{ target.nameAr }}</strong>؟
+          </p>
+        }
+        <div footer class="flex items-center gap-2">
+          <button type="button" (click)="confirmDelete.set(null)" [class]="btnSecondaryCls">{{ app.t('إلغاء', 'Cancel') }}</button>
+          <button type="button" (click)="removeConfirmed()" [class]="btnDangerCls">{{ app.t('تأكيد الحذف', 'Delete') }}</button>
+        </div>
+      </app-modal>
+
+      <app-modal [open]="!!previewTarget()" (closed)="previewTarget.set(null)" [title]="app.t('معاينة طريقة الدفع', 'Payment Method Preview')" size="sm">
+        @if (previewTarget(); as pm) {
+          <div class="space-y-3 text-sm">
+            <div class="p-3.5 rounded-xl bg-[#F4F6FC] dark:bg-[#0F131D] border border-[#DFE2F3] dark:border-[#272C3B] flex items-start justify-between gap-2">
+              <div>
+                <div class="font-extrabold text-[#191B23] dark:text-[#E1E2ED]">{{ pm.nameAr }}</div>
+                <div class="text-xs text-[#737686] mt-0.5">{{ pm.nameEn }}</div>
+              </div>
+              <app-status-label [tone]="pm.active ? 'success' : 'neutral'" [label]="pm.active ? app.t('مفعل', 'Active') : app.t('معطل', 'Disabled')" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-lg border border-[#DFE2F3] dark:border-[#272C3B]">
+                <div class="text-[11px] text-[#737686]">{{ app.t('النوع', 'Type') }}</div>
+                <div class="mt-1"><app-status-label tone="info" [label]="typeLabel(pm.type)" /></div>
+              </div>
+              <div class="p-3 rounded-lg border border-[#DFE2F3] dark:border-[#272C3B]">
+                <div class="text-[11px] text-[#737686]">{{ app.t('رسوم الخدمة', 'Fee %') }}</div>
+                <div class="font-data font-bold text-base mt-0.5">{{ pm.feePercent }}%</div>
+              </div>
+            </div>
+            <div class="p-3 rounded-lg border border-[#DFE2F3] dark:border-[#272C3B]">
+              <div class="text-[11px] text-[#737686]">{{ app.t('الحساب المرتبط', 'Linked Account') }}</div>
+              <div class="font-semibold mt-0.5">{{ pm.accountName }}</div>
+            </div>
+          </div>
+        }
+        <div footer class="flex items-center gap-2">
+          <button type="button" (click)="previewTarget.set(null)" [class]="btnSecondaryCls">{{ app.t('إغلاق', 'Close') }}</button>
+          @if (previewTarget(); as pm) {
+            <button type="button" (click)="previewTarget.set(null); openEdit(pm)" [class]="btnPrimaryCls">
+              <lucide-icon name="Edit3" [size]="14" />
+              <span>{{ app.t('تعديل', 'Edit') }}</span>
+            </button>
+          }
+        </div>
+      </app-modal>
     </div>
   `,
 })
 export class PaymentMethodsComponent {
   readonly app = inject(AppStateService);
+  readonly open = signal(false);
+  readonly editingId = signal<string | null>(null);
+  readonly confirmDelete = signal<PaymentMethod | null>(null);
+  readonly previewTarget = signal<PaymentMethod | null>(null);
+
+  readonly nameAr = signal('');
+  readonly nameEn = signal('');
+  readonly type = signal<PaymentMethod['type']>('cash');
+  readonly accountName = signal('');
+  readonly feePercent = signal('0');
 
   readonly cardCls = cardCls;
+  readonly inputCls = inputCls;
+  readonly btnPrimaryCls = btnPrimaryCls;
   readonly btnSecondaryCls = btnSecondaryCls;
+  readonly btnDangerCls = btnDangerCls;
+  readonly iconBtnViewCls = iconBtnViewCls;
+  readonly iconBtnEditCls = iconBtnEditCls;
+  readonly iconBtnDangerCls = iconBtnDangerCls;
   readonly tableThCls = tableThCls;
   readonly tableTdCls = tableTdCls;
+
+  readonly activeCount = computed(() => this.app.state().paymentMethods.filter((p) => p.active).length);
+  readonly avgFee = computed(() => {
+    const list = this.app.state().paymentMethods;
+    if (!list.length) return '0.0';
+    return (list.reduce((a, p) => a + p.feePercent, 0) / list.length).toFixed(1);
+  });
+
+  typeLabel(type: PaymentMethod['type']): string {
+    const map: Record<PaymentMethod['type'], [string, string]> = {
+      cash: ['نقدي', 'Cash'],
+      card: ['بطاقة', 'Card'],
+      wallet: ['محفظة', 'Wallet'],
+      credit: ['آجل', 'Credit'],
+      insurance: ['تأمين', 'Insurance'],
+    };
+    return this.app.t(map[type][0], map[type][1]);
+  }
+
+  openAdd(): void {
+    this.editingId.set(null);
+    this.nameAr.set('');
+    this.nameEn.set('');
+    this.type.set('cash');
+    this.accountName.set('');
+    this.feePercent.set('0');
+    this.open.set(true);
+  }
+
+  openEdit(pm: PaymentMethod): void {
+    this.editingId.set(pm.id);
+    this.nameAr.set(pm.nameAr);
+    this.nameEn.set(pm.nameEn);
+    this.type.set(pm.type);
+    this.accountName.set(pm.accountName);
+    this.feePercent.set(String(pm.feePercent));
+    this.open.set(true);
+  }
 
   toggleActive(id: string): void {
     this.app.updateState((prev) => ({
       ...prev,
-      paymentMethods: prev.paymentMethods.map((x) =>
-        x.id === id ? { ...x, active: !x.active } : x
-      ),
+      paymentMethods: prev.paymentMethods.map((x) => (x.id === id ? { ...x, active: !x.active } : x)),
     }));
+  }
+
+  save(): void {
+    if (!this.nameAr().trim()) return;
+    const id = this.editingId();
+    const payload = {
+      nameAr: this.nameAr().trim(),
+      nameEn: this.nameEn().trim() || this.nameAr().trim(),
+      type: this.type(),
+      accountName: this.accountName().trim() || this.app.t('الخزينة الرئيسية', 'Main Treasury'),
+      feePercent: Math.max(0, Number(this.feePercent()) || 0),
+    };
+    this.app.updateState(
+      (prev) => ({
+        ...prev,
+        paymentMethods: id
+          ? prev.paymentMethods.map((p) => (p.id === id ? { ...p, ...payload } : p))
+          : [...prev.paymentMethods, { id: uid('pm'), ...payload, active: true }],
+      }),
+      { action: id ? 'تعديل طريقة دفع' : 'إضافة طريقة دفع', module: 'طرق الدفع', details: payload.nameAr, severity: 'info' }
+    );
+    this.app.notify(this.app.t(id ? 'تم تحديث طريقة الدفع' : 'تمت إضافة طريقة الدفع', id ? 'Method updated' : 'Method added'));
+    this.open.set(false);
+  }
+
+  removeConfirmed(): void {
+    const target = this.confirmDelete();
+    if (!target) return;
+    this.app.updateState(
+      (prev) => ({ ...prev, paymentMethods: prev.paymentMethods.filter((p) => p.id !== target.id) }),
+      { action: 'حذف طريقة دفع', module: 'طرق الدفع', details: target.nameAr, severity: 'warning' }
+    );
+    this.confirmDelete.set(null);
+    this.app.notify(this.app.t('تم حذف طريقة الدفع', 'Method deleted'), 'info');
   }
 }

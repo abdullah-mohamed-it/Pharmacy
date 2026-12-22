@@ -58,6 +58,32 @@ export type ViewId =
   | 'integrations'
   | 'backup';
 
+export interface ProductBarcode {
+  id: string;
+  code: string;
+  type: 'internal' | 'gtin' | 'regulatory';
+  label?: string;
+  isPrimary?: boolean;
+}
+
+export interface ProductExtraUnit {
+  id: string;
+  unitId: string;
+  unitName: string;
+  relationType: 'larger' | 'smaller';
+  factor: number;
+  sellPrice?: number;
+  buyPrice?: number;
+}
+
+export interface ProductBatch {
+  id: string;
+  batchNumber: string;
+  qty: number;
+  productionDate: string;
+  expiryDate: string;
+}
+
 export interface Product {
   id: string;
   barcode: string;
@@ -72,11 +98,25 @@ export interface Product {
   stock: number;
   minStock: number;
   batchNumber: string;
+  productionDate?: string;
   expiryDate: string;
   taxId: string;
   dosageDefaultId?: string;
   requiresPrescription?: boolean;
+  coldStorage?: boolean;
+  controlled?: boolean;
   manufacturer?: string;
+  strength?: string;
+  dosageForm?: string;
+  indications?: string;
+  gtin?: string;
+  itemCode?: string;
+  imageUrl?: string;
+  active?: boolean;
+  extraBarcodes?: ProductBarcode[];
+  extraUnits?: ProductExtraUnit[];
+  alternativeIds?: string[];
+  batches?: ProductBatch[];
 }
 
 export interface Category {
@@ -218,12 +258,35 @@ export interface PurchaseInvoice {
   number: string;
   supplierId: string;
   supplierName: string;
+  supplierInvoiceRef?: string;
   date: string;
-  items: { productId: string; nameAr: string; qty: number; unitCost: number; batchNumber: string; expiryDate: string }[];
+  items: {
+    productId: string;
+    nameAr: string;
+    qty: number;
+    unitCost: number;
+    batchNumber: string;
+    productionDate?: string;
+    expiryDate: string;
+  }[];
+  subtotal?: number;
+  discount?: number;
+  discountType?: 'fixed' | 'percent';
+  taxRate?: number;
+  taxAmount?: number;
   totalCost: number;
   paidAmount: number;
+  paymentMethod?: string;
   status: 'paid' | 'partial' | 'credit';
+  notes?: string;
   createdBy: string;
+}
+
+export interface ReturnLineItem {
+  productId: string;
+  nameAr: string;
+  qty: number;
+  unitPrice: number;
 }
 
 export interface ReturnRecord {
@@ -236,6 +299,11 @@ export interface ReturnRecord {
   productId: string;
   productName: string;
   qty: number;
+  items?: ReturnLineItem[];
+  subtotal?: number;
+  discount?: number;
+  taxRate?: number;
+  taxAmount?: number;
   amount: number;
   reason: string;
   createdBy: string;
@@ -320,6 +388,7 @@ export interface AppUser {
   id: string;
   name: string;
   email: string;
+  password?: string;
   role: UserRole;
   roleLabelAr: string;
   roleLabelEn: string;

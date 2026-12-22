@@ -9,6 +9,7 @@ import { ALL_VIEWS_META, ALL_VIEW_IDS } from '../core/data/nav-config';
 import { MenuGroupConfig, MenuItemConfig, ViewId } from '../core/models/pharmacy.models';
 import { daysUntil } from '../shared/utils/format';
 import { BrandLogoComponent } from '../shared/components/brand-logo.component';
+import { LiveClockComponent } from '../shared/components/live-clock.component';
 import { ModalComponent } from '../shared/components/modal.component';
 
 interface NotificationItem {
@@ -25,7 +26,7 @@ interface NotificationItem {
   selector: 'app-shell',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterOutlet, LucideAngularModule, BrandLogoComponent, ModalComponent],
+  imports: [CommonModule, FormsModule, RouterOutlet, LucideAngularModule, BrandLogoComponent, LiveClockComponent, ModalComponent],
   template: `
     <div class="min-h-screen flex bg-[#F4F6FC] dark:bg-[#0F131D]">
       <!-- Desktop Deep-Navy Sidebar with Floating Circular Collapse Toggle -->
@@ -47,7 +48,7 @@ interface NotificationItem {
       <!-- Mobile Drawer -->
       @if (mobileOpen()) {
         <div class="fixed inset-0 z-50 lg:hidden flex no-print">
-          <div class="fixed inset-0 bg-[#061A4D]/60 backdrop-blur-[1px]" (click)="mobileOpen.set(false)"></div>
+          <div class="fixed inset-0 bg-[#061A4D]/65" (click)="mobileOpen.set(false)"></div>
           <div class="relative w-[280px] max-w-[85vw] h-full shadow-2xl animate-fade-in">
             <ng-container *ngTemplateOutlet="sidebarTpl; context: { isDrawer: true }" />
           </div>
@@ -57,44 +58,52 @@ interface NotificationItem {
       <!-- Sidebar Shared Template -->
       <ng-template #sidebarTpl let-isDrawer="isDrawer">
         <div class="relative flex flex-col h-full bg-gradient-to-b from-[#041438] via-[#061A4D] to-[#081F57] text-white select-none">
-          <!-- Top Brand Area -->
+          <!-- Top Brand Area (matched to reference card with login ARTech emblem) -->
           <div
-            class="flex items-center gap-2 border-b border-white/10 shrink-0 py-4"
-            [class]="collapsed() && !isDrawer ? 'px-2 justify-center' : 'px-4 justify-between'"
+            class="border-b border-white/10 shrink-0 py-3.5"
+            [class]="collapsed() && !isDrawer ? 'px-2.5 flex justify-center' : 'px-3.5'"
           >
-            <button
-              type="button"
-              (click)="go('dashboard')"
-              title="ARTech"
-              class="flex items-center text-start cursor-pointer group focus:outline-none"
-              [class]="collapsed() && !isDrawer ? 'justify-center' : 'gap-3 min-w-0'"
+            <div
+              class="flex items-center gap-2"
+              [class]="collapsed() && !isDrawer ? 'justify-center' : 'justify-between rounded-2xl bg-white/[0.04] border border-[#0094FF]/30 px-3 py-2.5 hover:border-[#38E1FF]/55 transition-colors'"
             >
-              <app-brand-logo
-                variant="icon"
-                size="badge"
-                [imgClass]="collapsed() && !isDrawer ? 'h-9 w-auto transition-transform duration-150 group-hover:scale-[1.06]' : 'h-9 w-auto transition-transform duration-150 group-hover:scale-[1.06]'"
-              />
-              @if (!(collapsed() && !isDrawer)) {
-                <div class="min-w-0">
-                  <div class="text-[18px] font-extrabold tracking-tight text-white leading-none truncate">
-                    AR<span class="text-[#38E1FF]">Tech</span>
-                  </div>
-                  <div class="text-[10.5px] font-medium text-[#7DD3FC]/90 truncate mt-1">
-                    {{ app.t('نظام إدارة الصيدلية', 'Pharmacy ERP') }}
-                  </div>
-                </div>
-              }
-            </button>
-            @if (isDrawer) {
               <button
                 type="button"
-                (click)="mobileOpen.set(false)"
-                [attr.aria-label]="app.t('إغلاق القائمة', 'Close menu')"
-                class="w-8 h-8 rounded-lg flex items-center justify-center text-white/75 hover:bg-white/10 hover:text-white cursor-pointer"
+                (click)="go('dashboard')"
+                title="ARTech"
+                class="flex items-center text-start cursor-pointer group focus:outline-none min-w-0"
+                [class]="collapsed() && !isDrawer ? 'justify-center' : 'gap-3 flex-1'"
               >
-                <lucide-icon name="X" [size]="16" />
+                <div class="w-11 h-11 rounded-xl bg-white p-1.5 shadow-md shadow-[#0066FF]/20 flex items-center justify-center shrink-0 overflow-hidden transition-transform duration-150 group-hover:scale-[1.04]">
+                  <app-brand-logo
+                    variant="full"
+                    [forceLight]="true"
+                    class="w-full h-full flex items-center justify-center overflow-hidden"
+                    imgClass="w-full h-full max-w-full max-h-full object-contain"
+                  />
+                </div>
+                @if (!(collapsed() && !isDrawer)) {
+                  <div class="min-w-0">
+                    <div class="text-[17px] font-extrabold tracking-tight text-white leading-none truncate">
+                      AR<span class="text-[#38E1FF]">Tech</span>
+                    </div>
+                    <div class="text-[11px] font-semibold text-[#7DD3FC]/90 truncate mt-1.5">
+                      {{ app.t('نظام إدارة الصيدلية', 'Pharmacy ERP') }}
+                    </div>
+                  </div>
+                }
               </button>
-            }
+              @if (isDrawer) {
+                <button
+                  type="button"
+                  (click)="mobileOpen.set(false)"
+                  [attr.aria-label]="app.t('إغلاق القائمة', 'Close menu')"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-white/75 hover:bg-white/10 hover:text-white cursor-pointer shrink-0"
+                >
+                  <lucide-icon name="X" [size]="16" />
+                </button>
+              }
+            </div>
           </div>
 
           <!-- Sidebar Search (expanded only) -->
@@ -102,15 +111,25 @@ interface NotificationItem {
             <div class="px-3.5 py-3 shrink-0">
               <div class="relative">
                 <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-[#7DD3FC]/75">
-                  <lucide-icon name="Search" [size]="15" />
+                  <lucide-icon name="Search" [size]="15" class="flex items-center" />
                 </span>
                 <input
-                  type="search"
+                  type="text"
                   [ngModel]="sidebarSearch()"
                   (ngModelChange)="sidebarSearch.set($event)"
                   [placeholder]="app.t('بحث في القائمة...', 'Search menu...')"
-                  class="w-full ps-10 pe-3 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.06] text-white placeholder:text-white/50 focus:border-[#00B8FF] focus:bg-white/[0.1] transition-colors"
+                  class="w-full ps-10 pe-10 py-2 text-xs rounded-xl border border-white/15 bg-white/[0.06] text-white placeholder:text-white/50 focus:border-[#00B8FF] focus:bg-white/[0.1] transition-colors outline-none"
                 />
+                <button
+                  type="button"
+                  (click)="cmdOpen.set(true)"
+                  class="absolute inset-y-0 end-1.5 flex items-center cursor-pointer"
+                  [title]="app.t('فتح نافذة البحث الشامل', 'Open full search popup')"
+                >
+                  <span class="w-6 h-6 rounded-lg bg-white/10 hover:bg-[#00B8FF] text-[#7DD3FC] hover:text-white flex items-center justify-center transition-colors">
+                    <lucide-icon name="Search" [size]="13" class="flex items-center" />
+                  </span>
+                </button>
               </div>
             </div>
           }
@@ -265,7 +284,7 @@ interface NotificationItem {
       <!-- Main Content Area -->
       <div class="flex-1 flex flex-col min-w-0">
         <!-- Sticky Top Header -->
-        <header class="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-white/95 dark:bg-[#161B26]/95 backdrop-blur border-b border-[#DFE2F3] dark:border-[#272C3B] flex items-center justify-between gap-4 no-print">
+        <header class="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-white dark:bg-[#161B26] border-b border-[#DFE2F3] dark:border-[#272C3B] flex items-center justify-between gap-4 no-print">
           <div class="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -466,6 +485,8 @@ interface NotificationItem {
               }
             </div>
 
+            <app-live-clock />
+
             <button
               type="button"
               (click)="go('store-settings')"
@@ -537,37 +558,57 @@ interface NotificationItem {
         (closed)="cmdOpen.set(false)"
         [title]="app.t('الانتقال السريع والبحث الشامل', 'Quick Navigation & Search')"
         [subtitle]="app.t('ابحث عن أي شاشة أو صنف بالاسم أو الباركود', 'Find any module or medicine by name or barcode')"
-        size="md"
+        icon="Search"
+        size="lg"
       >
         <div class="space-y-4">
-          <div class="relative">
-            <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-[#737686]">
-              <lucide-icon name="Search" [size]="16" />
-            </span>
-            <input
-              type="search"
-              [ngModel]="cmdQuery()"
-              (ngModelChange)="cmdQuery.set($event)"
-              [placeholder]="app.t('اكتب مثلاً: تقرير الأرباح، الجرد، بانادول...', 'Try: Profit Report, Stock Count, Panadol...')"
-              class="w-full ps-10 pe-3 py-2.5 text-sm rounded-lg border border-[#C3C6D7] dark:border-[#323747] bg-[#F4F6FC] dark:bg-[#0F131D] text-[#191B23] dark:text-[#E1E2ED]"
-            />
+          <div class="p-3 rounded-2xl bg-[#F4F7FC] dark:bg-[#111622] border border-[#E2E8F0] dark:border-[#252C3E]">
+            <div class="relative">
+              <span class="absolute inset-y-0 start-3.5 flex items-center pointer-events-none text-[#0057D9] dark:text-[#60A5FA]">
+                <lucide-icon name="Search" [size]="17" class="flex items-center" />
+              </span>
+              <input
+                type="text"
+                [ngModel]="cmdQuery()"
+                (ngModelChange)="cmdQuery.set($event)"
+                [placeholder]="app.t('اكتب مثلاً: تقرير الأرباح، الجرد، بانادول...', 'Try: Profit Report, Stock Count, Panadol...')"
+                class="w-full h-11 rounded-xl border border-[#CBD5E1] dark:border-[#323A4E] bg-white dark:bg-[#181E2C] text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] ps-11 pe-10 outline-none focus:border-[#0057D9] focus:ring-3 focus:ring-[#0057D9]/15 transition-all"
+              />
+              @if (cmdQuery()) {
+                <button
+                  type="button"
+                  (click)="cmdQuery.set('')"
+                  class="absolute inset-y-0 end-2.5 flex items-center cursor-pointer"
+                  [title]="app.t('مسح البحث', 'Clear')"
+                >
+                  <span class="w-6 h-6 rounded-full bg-[#E2E8F0] dark:bg-[#2A3144] text-[#475569] dark:text-[#CBD5E1] flex items-center justify-center">
+                    <lucide-icon name="X" [size]="12" class="flex items-center" />
+                  </span>
+                </button>
+              }
+            </div>
           </div>
 
           @if (cmdMatches().meds.length > 0) {
-            <div>
-              <div class="text-xs font-semibold text-[#737686] mb-2">{{ app.t('الأصناف المطابقة', 'Matching Products') }}</div>
-              <div class="divide-y divide-[#EDEDF8] dark:divide-[#272C3B] border border-[#DFE2F3] dark:border-[#272C3B] rounded-lg overflow-hidden">
+            <div class="space-y-2">
+              <div class="text-[11px] font-bold text-[#64748B] px-1">{{ app.t('الأصناف المطابقة', 'Matching Products') }} ({{ cmdMatches().meds.length }})</div>
+              <div class="divide-y divide-[#EEF2F7] dark:divide-[#202739] border border-[#E2E8F0] dark:border-[#262E42] rounded-2xl overflow-hidden bg-white dark:bg-[#151A25]">
                 @for (m of cmdMatches().meds; track m.id) {
                   <button
                     type="button"
                     (click)="go('products', { search: m.barcode, highlightProductId: m.id })"
-                    class="w-full flex items-center justify-between px-3 py-2 text-start text-xs hover:bg-[#F2F3FE] dark:hover:bg-[#1D2230] cursor-pointer"
+                    class="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-start hover:bg-[#F0F5FF] dark:hover:bg-[#1E2638] transition-colors cursor-pointer"
                   >
-                    <div>
-                      <div class="font-semibold text-[#191B23] dark:text-[#E1E2ED]">{{ m.nameAr }}</div>
-                      <div class="text-[11px] font-data text-[#737686]">{{ m.barcode }}</div>
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-9 h-9 rounded-xl bg-[#E0ECFF] dark:bg-[#1E3A5F] text-[#0057D9] dark:text-[#93C5FD] flex items-center justify-center shrink-0">
+                        <lucide-icon name="Package" [size]="16" class="flex items-center" />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate">{{ m.nameAr }}</div>
+                        <div class="text-[11px] font-mono text-[#0057D9] dark:text-[#60A5FA]" dir="ltr">{{ m.barcode }}</div>
+                      </div>
                     </div>
-                    <span class="font-data font-bold text-[#0057D9] dark:text-[#84CFFF]">
+                    <span class="px-2.5 py-1 rounded-lg bg-[#0F7A43]/10 text-[#0F7A43] dark:text-[#6EE7B7] font-data text-xs font-bold shrink-0">
                       {{ m.stock }} {{ app.t('عبوة', 'qty') }}
                     </span>
                   </button>
@@ -576,20 +617,22 @@ interface NotificationItem {
             </div>
           }
 
-          <div>
-            <div class="text-xs font-semibold text-[#737686] mb-2">{{ app.t('الشاشات والوحدات', 'Modules & Views') }}</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          <div class="space-y-2">
+            <div class="text-[11px] font-bold text-[#64748B] px-1">{{ app.t('الشاشات والوحدات', 'Modules & Views') }}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               @for (id of cmdMatches().screens; track id) {
                 <button
                   type="button"
                   (click)="go(id)"
-                  class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-start text-xs border border-[#DFE2F3] dark:border-[#272C3B] hover:border-[#0057D9]/40 hover:bg-[#F2F3FE] dark:hover:bg-[#1D2230] transition-colors cursor-pointer"
+                  class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-start text-xs bg-white dark:bg-[#151A25] border border-[#E2E8F0] dark:border-[#262E42] hover:border-[#0057D9]/50 hover:bg-[#F0F5FF] dark:hover:bg-[#1E2638] transition-all cursor-pointer group"
                 >
                   <div class="min-w-0">
-                    <div class="font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">{{ app.t(metaOf(id).labelAr, metaOf(id).labelEn) }}</div>
-                    <div class="text-[10px] text-[#737686] truncate">{{ app.t(metaOf(id).groupAr, metaOf(id).groupEn) }}</div>
+                    <div class="font-bold text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#0057D9] dark:group-hover:text-[#60A5FA] truncate">{{ app.t(metaOf(id).labelAr, metaOf(id).labelEn) }}</div>
+                    <div class="text-[10px] text-[#64748B] truncate mt-0.5">{{ app.t(metaOf(id).groupAr, metaOf(id).groupEn) }}</div>
                   </div>
-                  <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowLeft' : 'ArrowRight'" [size]="14" class="text-[#737686] shrink-0" />
+                  <span class="w-6 h-6 rounded-lg bg-[#F1F5F9] dark:bg-[#1E2638] group-hover:bg-[#0057D9] text-[#64748B] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                    <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowLeft' : 'ArrowRight'" [size]="13" class="flex items-center" />
+                  </span>
                 </button>
               }
             </div>

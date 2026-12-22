@@ -1,6 +1,9 @@
 import { MenuGroupConfig, MenuItemConfig, PharmacyState, RoleDef, ViewId } from '../models/pharmacy.models';
 import { DEFAULT_AUTO_BACKUP, DEFAULT_INTEGRATIONS, DEFAULT_INVOICE_MESSAGING } from './integrations-data';
 import { ALL_VIEW_IDS, NAV_GROUPS, QUICK_NAV_ITEMS } from './nav-config';
+import { todayISO } from '../../shared/utils/format';
+
+const TODAY_SEED = todayISO();
 
 const DEFAULT_ROUTE_PATHS: Partial<Record<ViewId, string>> = {
   dashboard: 'Reports/Dashboard',
@@ -262,7 +265,7 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
   ],
   sales: [
     {
-      id: 'inv-1', number: 'INV-2026-8412', customerId: 'cust-1', customerName: 'أ. محمد عبد الرحمن', date: '2026-12-19', time: '19:45',
+      id: 'inv-1', number: 'INV-2026-8412', customerId: 'cust-1', customerName: 'أ. محمد عبد الرحمن', date: TODAY_SEED, time: '19:45',
       items: [
         { productId: 'p-1', nameAr: 'بانادول إكسترا 500 مجم', barcode: '622100450112', qty: 2, unitPrice: 45, costPrice: 34.5, discount: 0 },
         { productId: 'p-6', nameAr: 'سنتروم بلس 30 قرص', barcode: '622900441802', qty: 1, unitPrice: 240, costPrice: 185, discount: 15 },
@@ -271,7 +274,7 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
       subtotal: 460, discount: 15, taxAmount: 12, total: 457, profit: 118, paymentMethodId: 'pm-cash', paymentMethodName: 'نقدي (كاش)', cashierId: 'u-3', cashierName: 'أ. كريم نبيل', status: 'paid',
     },
     {
-      id: 'inv-2', number: 'INV-2026-8411', customerId: 'cust-2', customerName: 'د. هالة الشريف', date: '2026-12-19', time: '18:20',
+      id: 'inv-2', number: 'INV-2026-8411', customerId: 'cust-2', customerName: 'د. هالة الشريف', date: TODAY_SEED, time: '18:20',
       items: [
         { productId: 'p-10', nameAr: 'لاروش بوزيه أنثيليوس SPF50', barcode: '622700182734', qty: 1, unitPrice: 540, costPrice: 410, discount: 0 },
         { productId: 'p-15', nameAr: 'سيرافي مرطب للبشرة 236 مل', barcode: '622700654321', qty: 1, unitPrice: 445, costPrice: 335, discount: 45 },
@@ -279,7 +282,7 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
       subtotal: 985, discount: 45, taxAmount: 131.6, total: 1071.6, profit: 195, paymentMethodId: 'pm-card', paymentMethodName: 'بطاقة بنكية (فيزا / ميزة)', cashierId: 'u-2', cashierName: 'د. سلمى طارق', status: 'paid',
     },
     {
-      id: 'inv-3', number: 'INV-2026-8410', customerId: 'cust-walk', customerName: 'عميل نقدي عام', date: '2026-12-19', time: '17:05',
+      id: 'inv-3', number: 'INV-2026-8410', customerId: 'cust-walk', customerName: 'عميل نقدي عام', date: TODAY_SEED, time: '17:05',
       items: [
         { productId: 'p-2', nameAr: 'أوجمنتين 1 جم (14 قرص)', barcode: '622300112980', qty: 2, unitPrice: 98.5, costPrice: 78, discount: 0 },
         { productId: 'p-5', nameAr: 'فولتارين جل 50 جم', barcode: '622200334109', qty: 1, unitPrice: 85, costPrice: 64, discount: 0 },
@@ -287,7 +290,7 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
       subtotal: 282, discount: 0, taxAmount: 0, total: 282, profit: 62, paymentMethodId: 'pm-cash', paymentMethodName: 'نقدي (كاش)', cashierId: 'u-3', cashierName: 'أ. كريم نبيل', status: 'paid',
     },
     {
-      id: 'inv-4', number: 'INV-2026-8409', customerId: 'cust-5', customerName: 'الحاج مصطفى كامل', date: '2026-12-19', time: '15:40',
+      id: 'inv-4', number: 'INV-2026-8409', customerId: 'cust-5', customerName: 'الحاج مصطفى كامل', date: TODAY_SEED, time: '15:40',
       items: [
         { productId: 'p-8', nameAr: 'نيكسيوم 40 مجم (14 قرص)', barcode: '622500918231', qty: 2, unitPrice: 145, costPrice: 112, discount: 0 },
         { productId: 'p-9', nameAr: 'جلوكوفاج 1000 مجم', barcode: '622600319901', qty: 3, unitPrice: 48, costPrice: 36, discount: 0 },
@@ -313,7 +316,7 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
   ],
   purchases: [
     {
-      id: 'pur-1', number: 'PUR-2026-4410', supplierId: 'sup-1', supplierName: 'الشركة المتحدة للصيادلة', date: '2026-12-19',
+      id: 'pur-1', number: 'PUR-2026-4410', supplierId: 'sup-1', supplierName: 'الشركة المتحدة للصيادلة', date: TODAY_SEED,
       items: [
         { productId: 'p-1', nameAr: 'بانادول إكسترا 500 مجم', qty: 100, unitCost: 34.5, batchNumber: 'B-9012', expiryDate: '2028-04-15' },
         { productId: 'p-4', nameAr: 'كونكور 5 مجم (30 قرص)', qty: 60, unitCost: 49, batchNumber: 'CN-2214', expiryDate: '2028-09-10' },
@@ -342,7 +345,7 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
     { id: 'ret-2', number: 'PR-2026-119', kind: 'purchase', refInvoiceNumber: 'PUR-2026-4402', partyName: 'فارما أوفرسيز للتوزيع', date: '2026-12-16', productId: 'p-3', productName: 'زيرتك شراب 100 مل', qty: 4, amount: 112, reason: 'قرب انتهاء الصلاحية عند الاستلام', createdBy: 'د. أحمد المنصور' },
   ],
   stockVouchers: [
-    { id: 'sv-1', number: 'IN-2026-308', kind: 'in', date: '2026-12-19', productId: 'p-1', productName: 'بانادول إكسترا 500 مجم', batchNumber: 'B-9012', qty: 50, value: 1725, reason: 'توريد إضافي من المخزن الاحتياطي', createdBy: 'د. أحمد المنصور' },
+    { id: 'sv-1', number: 'IN-2026-308', kind: 'in', date: TODAY_SEED, productId: 'p-1', productName: 'بانادول إكسترا 500 مجم', batchNumber: 'B-9012', qty: 50, value: 1725, reason: 'توريد إضافي من المخزن الاحتياطي', createdBy: 'د. أحمد المنصور' },
     { id: 'sv-2', number: 'OUT-2026-114', kind: 'out', date: '2026-12-18', productId: 'p-5', productName: 'فولتارين جل 50 جم', batchNumber: 'VL-8821', qty: 5, value: 320, reason: 'تحويل إلى فرع المعادي', createdBy: 'د. سلمى طارق' },
     { id: 'sv-3', number: 'DMG-108', kind: 'damaged', date: '2026-12-17', productId: 'p-3', productName: 'زيرتك شراب 100 مل', batchNumber: 'B-4092', qty: 2, value: 56, reason: 'كسر الزجاجة أثناء الاستلام', createdBy: 'أ. كريم نبيل' },
   ],
@@ -358,25 +361,25 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
     },
   ],
   expenses: [
-    { id: 'exp-1', number: 'EXP-904', date: '2026-12-19', category: 'إيجار ومرافق', description: 'فاتورة كهرباء الصيدلية — ديسمبر', amount: 2150, createdBy: 'د. أحمد المنصور' },
+    { id: 'exp-1', number: 'EXP-904', date: TODAY_SEED, category: 'إيجار ومرافق', description: 'فاتورة كهرباء الصيدلية — ديسمبر', amount: 2150, createdBy: 'د. أحمد المنصور' },
     { id: 'exp-2', number: 'EXP-903', date: '2026-12-18', category: 'صيانة وتشغيل', description: 'صيانة طابعة الفواتير وقارئ الباركود', amount: 650, createdBy: 'د. أحمد المنصور' },
     { id: 'exp-3', number: 'EXP-902', date: '2026-12-16', category: 'نقل وتوصيل', description: 'مصاريف مندوب توصيل الطلبات المنزلية', amount: 480, createdBy: 'د. سلمى طارق' },
     { id: 'exp-4', number: 'EXP-901', date: '2026-12-10', category: 'رواتب وأجور', description: 'سلفة موظفي الوردية المسائية', amount: 3500, createdBy: 'د. أحمد المنصور' },
   ],
   treasuryBalance: 84250,
   treasury: [
-    { id: 'tr-1', number: 'TR-4412', date: '2026-12-19', time: '19:45', type: 'in', description: 'توريد مبيعات وردية الصباح — د. سلمى', amount: 14200, balanceAfter: 84250, source: 'مبيعات POS', createdBy: 'د. سلمى طارق' },
-    { id: 'tr-2', number: 'TR-4411', date: '2026-12-19', time: '16:10', type: 'out', description: 'فاتورة كهرباء الصيدلية — ديسمبر', amount: 2150, balanceAfter: 70050, source: 'مصروفات', createdBy: 'د. أحمد المنصور' },
-    { id: 'tr-3', number: 'TR-4410', date: '2026-12-19', time: '13:05', type: 'out', description: 'سداد فاتورة شراء PUR-2026-4410', amount: 6390, balanceAfter: 72200, source: 'مشتريات', createdBy: 'د. أحمد المنصور' },
+    { id: 'tr-1', number: 'TR-4412', date: TODAY_SEED, time: '19:45', type: 'in', description: 'توريد مبيعات وردية الصباح — د. سلمى', amount: 14200, balanceAfter: 84250, source: 'مبيعات POS', createdBy: 'د. سلمى طارق' },
+    { id: 'tr-2', number: 'TR-4411', date: TODAY_SEED, time: '16:10', type: 'out', description: 'فاتورة كهرباء الصيدلية — ديسمبر', amount: 2150, balanceAfter: 70050, source: 'مصروفات', createdBy: 'د. أحمد المنصور' },
+    { id: 'tr-3', number: 'TR-4410', date: TODAY_SEED, time: '13:05', type: 'out', description: 'سداد فاتورة شراء PUR-2026-4410', amount: 6390, balanceAfter: 72200, source: 'مشتريات', createdBy: 'د. أحمد المنصور' },
     { id: 'tr-4', number: 'TR-4409', date: '2026-12-18', time: '22:00', type: 'in', description: 'إقفال وردية المساء — أ. كريم نبيل', amount: 11850, balanceAfter: 78590, source: 'مبيعات POS', createdBy: 'أ. كريم نبيل' },
   ],
   shifts: [
-    { id: 'shf-1', userId: 'u-2', userName: 'سارة محمود (كاشير 1)', roleLabel: 'صيدلي أول', openedAt: '2026-12-19 14:00', openingCash: 1500, invoicesCount: 42, totalSales: 14850, cashCollected: 11200, status: 'open' },
-    { id: 'shf-2', userId: 'u-3', userName: 'أ. كريم نبيل', roleLabel: 'كاشير', openedAt: '2026-12-19 16:00', openingCash: 1000, invoicesCount: 26, totalSales: 9830, cashCollected: 7450, status: 'open' },
+    { id: 'shf-1', userId: 'u-2', userName: 'سارة محمود (كاشير 1)', roleLabel: 'صيدلي أول', openedAt: `${TODAY_SEED} 14:00`, openingCash: 1500, invoicesCount: 42, totalSales: 14850, cashCollected: 11200, status: 'open' },
+    { id: 'shf-2', userId: 'u-3', userName: 'أ. كريم نبيل', roleLabel: 'كاشير', openedAt: `${TODAY_SEED} 16:00`, openingCash: 1000, invoicesCount: 26, totalSales: 9830, cashCollected: 7450, status: 'open' },
     { id: 'shf-3', userId: 'u-2', userName: 'د. سلمى طارق', roleLabel: 'صيدلي أول', openedAt: '2026-12-18 09:00', closedAt: '2026-12-18 17:00', openingCash: 1000, invoicesCount: 51, totalSales: 18420, cashCollected: 14200, status: 'closed' },
   ],
   rasdAlerts: [
-    { id: 'rsd-1', number: 'RSD-881', productName: 'أوجمنتين 1 جم', batchNumber: 'B490-26', alertType: 'recall', description: 'سحب تشغيلة احترازي من هيئة الدواء — يرجى عزل العبوات وإيقاف الصرف لحين الفحص.', date: '2026-12-19', status: 'pending' },
+    { id: 'rsd-1', number: 'RSD-881', productName: 'أوجمنتين 1 جم', batchNumber: 'B490-26', alertType: 'recall', description: 'سحب تشغيلة احترازي من هيئة الدواء — يرجى عزل العبوات وإيقاف الصرف لحين الفحص.', date: TODAY_SEED, status: 'pending' },
     { id: 'rsd-2', number: 'RSD-880', productName: 'زيرتك شراب 100 مل', batchNumber: 'B-4092', alertType: 'expiry_notice', description: 'تنبيه بقرب انتهاء صلاحية التشغيلة خلال أقل من 10 أيام.', date: '2026-12-18', status: 'pending' },
     { id: 'rsd-3', number: 'RSD-879', productName: 'كتافلام 50 مجم', batchNumber: 'CF-2201', alertType: 'price_update', description: 'تحديث التسعيرة الجبرية المعتمدة اعتباراً من مطلع الشهر القادم.', date: '2026-12-17', status: 'pending' },
     { id: 'rsd-4', number: 'RSD-878', productName: 'نيكسيوم 40 مجم', batchNumber: 'NX-7720', alertType: 'suspicion', description: 'مطابقة الباركود الثنائي للتأكد من سلامة التوريد.', date: '2026-12-12', status: 'resolved' },
@@ -388,9 +391,9 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
     { id: 'u-4', name: 'د. يوسف إبراهيم', email: 'youssef@artech-pharma.com', role: 'pharmacist', roleLabelAr: 'صيدلي مناوب', roleLabelEn: 'Pharmacist', branch: 'فرع المعادي', lastLogin: 'منذ يومين', active: true, initials: 'يإ' },
   ],
   activityLogs: [
-    { id: 'act-1', timestamp: '2026-12-19 19:45', userName: 'أ. كريم نبيل', action: 'إصدار فاتورة مبيعات', module: 'شاشة البيع', details: 'فاتورة INV-2026-8412 بقيمة 457.00 ج.م (نقدي)', severity: 'success' },
-    { id: 'act-2', timestamp: '2026-12-19 16:10', userName: 'د. أحمد المنصور', action: 'تسجيل مصروف', module: 'المصروفات', details: 'EXP-904 كهرباء ديسمبر بقيمة 2,150.00 ج.م', severity: 'warning' },
-    { id: 'act-3', timestamp: '2026-12-19 13:05', userName: 'د. أحمد المنصور', action: 'اعتماد فاتورة شراء', module: 'المشتريات', details: 'PUR-2026-4410 من الشركة المتحدة بقيمة 6,390.00 ج.م', severity: 'info' },
+    { id: 'act-1', timestamp: `${TODAY_SEED} 19:45`, userName: 'أ. كريم نبيل', action: 'إصدار فاتورة مبيعات', module: 'شاشة البيع', details: 'فاتورة INV-2026-8412 بقيمة 457.00 ج.م (نقدي)', severity: 'success' },
+    { id: 'act-2', timestamp: `${TODAY_SEED} 16:10`, userName: 'د. أحمد المنصور', action: 'تسجيل مصروف', module: 'المصروفات', details: 'EXP-904 كهرباء ديسمبر بقيمة 2,150.00 ج.م', severity: 'warning' },
+    { id: 'act-3', timestamp: `${TODAY_SEED} 13:05`, userName: 'د. أحمد المنصور', action: 'اعتماد فاتورة شراء', module: 'المشتريات', details: 'PUR-2026-4410 من الشركة المتحدة بقيمة 6,390.00 ج.م', severity: 'info' },
     { id: 'act-4', timestamp: '2026-12-18 22:00', userName: 'أ. كريم نبيل', action: 'توريد خزينة', module: 'الخزينة', details: 'TR-4409 إقفال وردية المساء بقيمة 11,850.00 ج.م', severity: 'success' },
     { id: 'act-5', timestamp: '2026-12-17 14:20', userName: 'أ. كريم نبيل', action: 'تسجيل محضر تالف', module: 'المخزون التالف', details: 'DMG-108 زيرتك شراب (2 زجاجة)', severity: 'warning' },
   ],

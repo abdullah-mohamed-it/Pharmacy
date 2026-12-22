@@ -45,7 +45,7 @@ export type KpiTone = 'blue' | 'cyan' | 'green' | 'amber' | 'red' | 'slate';
 })
 export class KpiCardComponent {
   readonly label = input.required<string>();
-  readonly value = input.required<string>();
+  readonly value = input.required<string | number>();
   readonly sub = input<string>('');
   readonly icon = input<string>('');
   readonly tone = input<KpiTone>('blue');

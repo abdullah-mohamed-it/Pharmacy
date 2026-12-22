@@ -443,9 +443,9 @@ export class BackupComponent {
     }
   }
 
-  exportExcelSummary(): void {
+  async exportExcelSummary(): Promise<void> {
     const s = this.app.state();
-    exportToExcel(
+    await exportToExcel(
       'artech-pharmacy-summary',
       [this.app.t('القسم', 'Section'), this.app.t('عدد السجلات', 'Count')],
       [

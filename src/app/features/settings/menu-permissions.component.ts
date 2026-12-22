@@ -5,6 +5,8 @@ import { ALL_VIEWS_META, ALL_VIEW_IDS } from '../../core/data/nav-config';
 import { ViewId } from '../../core/models/pharmacy.models';
 import { AppStateService } from '../../core/services/app-state.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PickerItem } from '../../shared/components/entity-picker.component';
+import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
 import {
   btnPrimaryCls,
   btnSecondaryCls,
@@ -16,7 +18,7 @@ import {
   selector: 'app-menu-permissions',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, PageHeaderComponent],
+  imports: [FormsModule, LucideAngularModule, PageHeaderComponent, SearchLookupButtonComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -141,15 +143,22 @@ import {
               } @else {
                 <div class="relative">
                   <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-[#737686]">
-                    <lucide-icon name="Search" [size]="15" />
+                    <lucide-icon name="Search" [size]="15" class="flex items-center" />
                   </span>
                   <input
-                    type="search"
+                    type="text"
                     [ngModel]="screenQuery()"
                     (ngModelChange)="screenQuery.set($event)"
                     [placeholder]="app.t('ابحث عن شاشة أو قسم...', 'Search screens or sections...')"
-                    [class]="inputIconCls + ' py-2 text-xs'"
+                    [class]="inputIconCls + ' py-2 pe-11 text-xs'"
                   />
+                  <div class="absolute inset-y-0 end-1.5 flex items-center">
+                    <app-search-lookup-button
+                      [items]="screenLookupItems()"
+                      [title]="app.t('دليل البحث في الشاشات والأقسام', 'Browse Screens & Sections')"
+                      (picked)="screenQuery.set($event.label)"
+                    />
+                  </div>
                 </div>
               }
             </div>
@@ -331,6 +340,14 @@ export class MenuPermissionsComponent {
 
     return sections;
   });
+
+  readonly screenLookupItems = computed<PickerItem[]>(() =>
+    this.app.state().menuItems.map((it) => ({
+      id: it.viewId,
+      label: this.app.lang() === 'ar' ? it.labelAr : it.labelEn,
+      sublabel: it.viewId,
+    }))
+  );
 
   toggle(viewId: ViewId): void {
     const r = this.selectedRole()?.id;

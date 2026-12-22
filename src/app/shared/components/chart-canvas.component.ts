@@ -3,8 +3,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  NgZone,
   OnDestroy,
   effect,
+  inject,
   input,
   viewChild,
 } from '@angular/core';
@@ -23,6 +25,7 @@ Chart.register(...registerables);
   `,
 })
 export class ChartCanvasComponent implements AfterViewInit, OnDestroy {
+  private readonly ngZone = inject(NgZone);
   readonly type = input.required<ChartType>();
   readonly data = input.required<ChartData>();
   readonly options = input<ChartOptions>({});
@@ -54,7 +57,9 @@ export class ChartCanvasComponent implements AfterViewInit, OnDestroy {
 
   private destroyChart(): void {
     if (this.chart) {
-      this.chart.destroy();
+      this.ngZone.runOutsideAngular(() => {
+        this.chart?.destroy();
+      });
       this.chart = null;
       this.lastType = null;
     }
@@ -66,24 +71,31 @@ export class ChartCanvasComponent implements AfterViewInit, OnDestroy {
     const mergedOptions: ChartOptions = {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 180 },
+      animation: false,
       ...options,
     };
 
-    if (this.chart && this.lastType === type) {
-      this.chart.data = data;
-      this.chart.options = mergedOptions;
-      this.chart.update('none');
-      return;
-    }
+    // Instantiate & update Chart.js strictly outside Angular Zone so mousemove/hover events never trigger CD
+    this.ngZone.runOutsideAngular(() => {
+      if (this.chart && this.lastType === type) {
+        this.chart.data = data;
+        this.chart.options = mergedOptions;
+        this.chart.update('none');
+        return;
+      }
 
-    this.destroyChart();
-    const config: ChartConfiguration = {
-      type,
-      data,
-      options: mergedOptions,
-    };
-    this.chart = new Chart(canvas, config);
-    this.lastType = type;
+      if (this.chart) {
+        this.chart.destroy();
+        this.chart = null;
+        this.lastType = null;
+      }
+      const config: ChartConfiguration = {
+        type,
+        data,
+        options: mergedOptions,
+      };
+      this.chart = new Chart(canvas, config);
+      this.lastType = type;
+    });
   }
 }

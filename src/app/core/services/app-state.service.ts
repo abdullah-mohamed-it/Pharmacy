@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   ActivityLog,
@@ -63,14 +63,36 @@ export interface CompleteSaleInput {
 
 export interface CreatePurchaseInput {
   supplierId: string;
+  supplierInvoiceRef?: string;
   items: PurchaseInvoice['items'];
+  subtotal?: number;
+  discount?: number;
+  discountType?: 'fixed' | 'percent';
+  taxRate?: number;
+  taxAmount?: number;
   paidAmount: number;
+  paymentMethod?: string;
+  notes?: string;
+}
+
+export interface MultiReturnInput {
+  kind: 'sale' | 'purchase';
+  refInvoiceNumber: string;
+  partyName: string;
+  items: { productId: string; nameAr: string; qty: number; unitPrice: number }[];
+  discount?: number;
+  taxRate?: number;
+  taxAmount?: number;
+  reason: string;
 }
 
 @Injectable({ providedIn: 'root' })
 export class AppStateService {
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private ngZone = inject(NgZone);
+  private stateSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private uiSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly state = signal<PharmacyState>(this.loadInitialState());
   readonly ui = signal<UiPrefs>(this.loadUiPrefs());
@@ -102,20 +124,12 @@ export class AppStateService {
     effect(() => {
       const s = this.state();
       setActiveCurrency(s.storeSettings?.currencyAr || 'ج.م', s.storeSettings?.currencyEn || 'EGP');
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-      } catch {
-        // Ignore storage quota errors
-      }
+      this.scheduleStatePersist(s);
     });
 
     effect(() => {
       const prefs = this.ui();
-      try {
-        localStorage.setItem(UI_KEY, JSON.stringify(prefs));
-      } catch {
-        // Ignore storage errors
-      }
+      this.scheduleUiPersist(prefs);
       const html = document.documentElement;
       html.lang = prefs.lang;
       html.dir = prefs.lang === 'ar' ? 'rtl' : 'ltr';
@@ -126,9 +140,66 @@ export class AppStateService {
       }
     });
 
-    // Background scheduled automatic backup checker (every 30s)
-    const timer = setInterval(() => this.checkAutoBackup(), 30_000);
-    this.destroyRef.onDestroy(() => clearInterval(timer));
+    const onBeforeUnload = () => this.flushPendingSaves();
+    this.ngZone.runOutsideAngular(() => {
+      window.addEventListener('beforeunload', onBeforeUnload);
+      // Background scheduled automatic backup checker (every 30s) outside Angular Zone
+      const timer = setInterval(() => this.checkAutoBackup(), 30_000);
+      this.destroyRef.onDestroy(() => {
+        clearInterval(timer);
+        window.removeEventListener('beforeunload', onBeforeUnload);
+        this.flushPendingSaves();
+      });
+    });
+  }
+
+  private scheduleStatePersist(s: PharmacyState): void {
+    this.ngZone.runOutsideAngular(() => {
+      if (this.stateSaveTimer !== null) clearTimeout(this.stateSaveTimer);
+      this.stateSaveTimer = setTimeout(() => {
+        this.stateSaveTimer = null;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }, 450);
+    });
+  }
+
+  private scheduleUiPersist(prefs: UiPrefs): void {
+    this.ngZone.runOutsideAngular(() => {
+      if (this.uiSaveTimer !== null) clearTimeout(this.uiSaveTimer);
+      this.uiSaveTimer = setTimeout(() => {
+        this.uiSaveTimer = null;
+        try {
+          localStorage.setItem(UI_KEY, JSON.stringify(prefs));
+        } catch {
+          // Ignore storage errors
+        }
+      }, 250);
+    });
+  }
+
+  private flushPendingSaves(): void {
+    if (this.stateSaveTimer !== null) {
+      clearTimeout(this.stateSaveTimer);
+      this.stateSaveTimer = null;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state()));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    if (this.uiSaveTimer !== null) {
+      clearTimeout(this.uiSaveTimer);
+      this.uiSaveTimer = null;
+      try {
+        localStorage.setItem(UI_KEY, JSON.stringify(this.ui()));
+      } catch {
+        // Ignore storage errors
+      }
+    }
   }
 
   private loadInitialState(): PharmacyState {
@@ -329,15 +400,165 @@ export class AppStateService {
     this.ui.update((prev) => ({ ...prev, theme: prev.theme === 'light' ? 'dark' : 'light' }));
   }
 
-  loginAs(emailOrRole: string, isRole = false): boolean {
+  loginAs(emailOrRole: string, isRole = false, password?: string): boolean {
+    const result = this.authenticate(emailOrRole, isRole, password);
+    return result.ok;
+  }
+
+  authenticate(
+    emailOrRole: string,
+    isRole = false,
+    password?: string
+  ): { ok: boolean; error?: string } {
     const users = this.state().users;
+    const trimmed = emailOrRole.toLowerCase().trim();
     const user = isRole
       ? users.find((u) => u.role === emailOrRole && u.active)
-      : users.find((u) => u.email.toLowerCase() === emailOrRole.toLowerCase().trim() && u.active) || users[0];
-    if (!user) return false;
+      : users.find(
+          (u) =>
+            u.email.toLowerCase() === trimmed ||
+            u.name.toLowerCase() === trimmed
+        );
+
+    if (!user) {
+      return {
+        ok: false,
+        error: this.t('البريد الإلكتروني أو اسم المستخدم غير مسجل', 'Email or username not found'),
+      };
+    }
+    if (!user.active) {
+      return {
+        ok: false,
+        error: this.t('هذا الحساب معطّل حالياً — تواصل مع مدير النظام', 'This account is disabled — contact admin'),
+      };
+    }
+    if (!isRole) {
+      const expected = user.password ?? '123456';
+      if ((password ?? '') !== expected) {
+        return {
+          ok: false,
+          error: this.t('كلمة المرور غير صحيحة', 'Incorrect password'),
+        };
+      }
+    }
+
+    const nowLabel = `${this.t('اليوم', 'Today')} ${nowTimeHHMM()}`;
+    this.updateState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === user.id ? { ...u, lastLogin: nowLabel } : u)),
+    }));
     this.ui.update((prev) => ({ ...prev, loggedInUserId: user.id }));
     this.router.navigate(['/dashboard']);
     this.notify(this.t(`مرحباً، ${user.name}`, `Welcome, ${user.name}`), 'success');
+    return { ok: true };
+  }
+
+  upsertUser(input: {
+    id?: string;
+    name: string;
+    email: string;
+    password?: string;
+    role: string;
+    branch: string;
+    active: boolean;
+  }): void {
+    const matchedRole = this.state().roles.find((r) => r.id === input.role);
+    const initials =
+      input.name
+        .split(' ')
+        .filter((w) => !w.includes('.') && w.length > 0)
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('') || 'AR';
+
+    const isEdit = Boolean(input.id);
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        users: isEdit
+          ? prev.users.map((u) =>
+              u.id === input.id
+                ? {
+                    ...u,
+                    name: input.name.trim(),
+                    email: input.email.trim(),
+                    password: input.password?.trim() ? input.password.trim() : u.password ?? '123456',
+                    role: input.role,
+                    roleLabelAr: matchedRole?.nameAr || input.role,
+                    roleLabelEn: matchedRole?.nameEn || input.role,
+                    branch: input.branch.trim() || 'الفرع الرئيسي',
+                    active: input.active,
+                    initials,
+                  }
+                : u
+            )
+          : [
+              ...prev.users,
+              {
+                id: uid('u'),
+                name: input.name.trim(),
+                email: input.email.trim(),
+                password: input.password?.trim() || '123456',
+                role: input.role,
+                roleLabelAr: matchedRole?.nameAr || input.role,
+                roleLabelEn: matchedRole?.nameEn || input.role,
+                branch: input.branch.trim() || 'الفرع الرئيسي',
+                lastLogin: this.t('لم يدخل بعد', 'Never'),
+                active: input.active,
+                initials,
+              },
+            ],
+      }),
+      {
+        action: isEdit ? 'تعديل مستخدم' : 'إضافة مستخدم',
+        module: 'المستخدمون',
+        details: `${input.name.trim()} (${input.email.trim()})`,
+        severity: isEdit ? 'info' : 'success',
+      }
+    );
+    this.notify(
+      this.t(isEdit ? 'تم تحديث بيانات المستخدم بنجاح' : 'تمت إضافة المستخدم بنجاح', isEdit ? 'User updated' : 'User added'),
+      'success'
+    );
+  }
+
+  resetUserPassword(userId: string, newPassword: string): void {
+    const clean = newPassword.trim();
+    if (!clean) return;
+    const target = this.state().users.find((u) => u.id === userId);
+    if (!target) return;
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        users: prev.users.map((u) => (u.id === userId ? { ...u, password: clean } : u)),
+      }),
+      {
+        action: 'تغيير كلمة مرور',
+        module: 'المستخدمون',
+        details: target.email,
+        severity: 'warning',
+      }
+    );
+    this.notify(this.t('تم تحديث كلمة المرور بنجاح', 'Password updated successfully'), 'success');
+  }
+
+  deleteUser(userId: string): boolean {
+    if (this.ui().loggedInUserId === userId) {
+      this.notify(this.t('لا يمكن حذف الحساب المسجّل به حالياً', 'Cannot delete currently signed-in user'), 'error');
+      return false;
+    }
+    const target = this.state().users.find((u) => u.id === userId);
+    if (!target) return false;
+    const activeAdmins = this.state().users.filter((u) => u.role === 'admin' && u.active);
+    if (target.role === 'admin' && target.active && activeAdmins.length <= 1) {
+      this.notify(this.t('لا يمكن حذف آخر مدير نظام نشط', 'Cannot delete the last active admin'), 'error');
+      return false;
+    }
+    this.updateState(
+      (prev) => ({ ...prev, users: prev.users.filter((u) => u.id !== userId) }),
+      { action: 'حذف مستخدم', module: 'المستخدمون', details: `${target.name} (${target.email})`, severity: 'warning' }
+    );
+    this.notify(this.t('تم حذف المستخدم بنجاح', 'User deleted'), 'info');
     return true;
   }
 
@@ -501,7 +722,14 @@ export class AppStateService {
     if (input.items.length === 0) return null;
     const s = this.state();
     const supplier = s.suppliers.find((x) => x.id === input.supplierId) || s.suppliers[0];
-    const totalCost = input.items.reduce((sum, it) => sum + it.unitCost * it.qty, 0);
+    const subtotal = input.subtotal ?? input.items.reduce((sum, it) => sum + it.unitCost * it.qty, 0);
+    const discountVal = Math.max(0, input.discount ?? 0);
+    const discountType = input.discountType ?? 'fixed';
+    const discountAmount = discountType === 'percent' ? (subtotal * Math.min(100, discountVal)) / 100 : Math.min(subtotal, discountVal);
+    const taxRate = Math.max(0, input.taxRate ?? 0);
+    const taxableBase = Math.max(0, subtotal - discountAmount);
+    const taxAmount = input.taxAmount ?? (taxableBase * taxRate) / 100;
+    const totalCost = Math.max(0, taxableBase + taxAmount);
     const paid = Math.min(totalCost, Math.max(0, input.paidAmount));
     const number = `PUR-2026-${4411 + s.purchases.length}`;
     const user = this.currentUser();
@@ -511,11 +739,19 @@ export class AppStateService {
       number,
       supplierId: supplier.id,
       supplierName: supplier.name,
+      supplierInvoiceRef: input.supplierInvoiceRef?.trim() || undefined,
       date: todayISO(),
       items: input.items,
+      subtotal,
+      discount: discountVal,
+      discountType,
+      taxRate,
+      taxAmount,
       totalCost,
       paidAmount: paid,
-      status: paid >= totalCost ? 'paid' : paid > 0 ? 'partial' : 'credit',
+      paymentMethod: input.paymentMethod || 'نقدي',
+      status: paid >= totalCost - 0.01 ? 'paid' : paid > 0 ? 'partial' : 'credit',
+      notes: input.notes?.trim() || undefined,
       createdBy: user?.name || 'د. أحمد المنصور',
     };
 
@@ -529,6 +765,7 @@ export class AppStateService {
                 stock: p.stock + added.qty,
                 buyPrice: added.unitCost,
                 batchNumber: added.batchNumber || p.batchNumber,
+                productionDate: added.productionDate || p.productionDate,
                 expiryDate: added.expiryDate || p.expiryDate,
               }
             : p;
@@ -578,6 +815,135 @@ export class AppStateService {
 
     this.notify(this.t(`تم حفظ فاتورة الشراء ${number} وتحديث المخزون`, `Purchase ${number} saved and stock updated`), 'success');
     return purchase;
+  }
+
+  updatePurchase(id: string, input: CreatePurchaseInput): boolean {
+    const prevInv = this.state().purchases.find((p) => p.id === id);
+    if (!prevInv || input.items.length === 0) return false;
+    const supplier = this.state().suppliers.find((x) => x.id === input.supplierId) || this.state().suppliers[0];
+    const subtotal = input.subtotal ?? input.items.reduce((sum, it) => sum + it.unitCost * it.qty, 0);
+    const discountVal = Math.max(0, input.discount ?? 0);
+    const discountType = input.discountType ?? 'fixed';
+    const discountAmount = discountType === 'percent' ? (subtotal * Math.min(100, discountVal)) / 100 : Math.min(subtotal, discountVal);
+    const taxRate = Math.max(0, input.taxRate ?? 0);
+    const taxableBase = Math.max(0, subtotal - discountAmount);
+    const taxAmount = input.taxAmount ?? (taxableBase * taxRate) / 100;
+    const totalCost = Math.max(0, taxableBase + taxAmount);
+    const paid = Math.min(totalCost, Math.max(0, input.paidAmount));
+    const updated: PurchaseInvoice = {
+      ...prevInv,
+      supplierId: supplier.id,
+      supplierName: supplier.name,
+      supplierInvoiceRef: input.supplierInvoiceRef?.trim() || undefined,
+      items: input.items,
+      subtotal,
+      discount: discountVal,
+      discountType,
+      taxRate,
+      taxAmount,
+      totalCost,
+      paidAmount: paid,
+      paymentMethod: input.paymentMethod || prevInv.paymentMethod || 'نقدي',
+      status: paid >= totalCost - 0.01 ? 'paid' : paid > 0 ? 'partial' : 'credit',
+      notes: input.notes?.trim() || undefined,
+    };
+
+    this.updateState(
+      (prev) => {
+        const diffStockMap = new Map<string, number>();
+        for (const it of prevInv.items) diffStockMap.set(it.productId, (diffStockMap.get(it.productId) || 0) - it.qty);
+        for (const it of input.items) diffStockMap.set(it.productId, (diffStockMap.get(it.productId) || 0) + it.qty);
+        const updatedProducts = prev.products.map((p) => {
+          const delta = diffStockMap.get(p.id);
+          const newest = input.items.find((it) => it.productId === p.id);
+          return delta !== undefined || newest
+            ? {
+                ...p,
+                stock: Math.max(0, p.stock + (delta || 0)),
+                buyPrice: newest ? newest.unitCost : p.buyPrice,
+                batchNumber: newest?.batchNumber || p.batchNumber,
+                productionDate: newest?.productionDate || p.productionDate,
+                expiryDate: newest?.expiryDate || p.expiryDate,
+              }
+            : p;
+        });
+        const oldRem = prevInv.totalCost - prevInv.paidAmount;
+        const newRem = totalCost - paid;
+        const updatedSuppliers = prev.suppliers.map((sup) => {
+          let totalSupplied = sup.totalSupplied;
+          let balanceDue = sup.balanceDue;
+          if (sup.id === prevInv.supplierId) {
+            totalSupplied = Math.max(0, totalSupplied - prevInv.totalCost);
+            balanceDue = Math.max(0, balanceDue - oldRem);
+          }
+          if (sup.id === supplier.id) {
+            totalSupplied += totalCost;
+            balanceDue += newRem;
+          }
+          return { ...sup, totalSupplied, balanceDue };
+        });
+        const paidDelta = paid - prevInv.paidAmount;
+        return {
+          ...prev,
+          products: updatedProducts,
+          suppliers: updatedSuppliers,
+          purchases: prev.purchases.map((p) => (p.id === id ? updated : p)),
+          treasuryBalance: prev.treasuryBalance - paidDelta,
+        };
+      },
+      { action: 'تعديل فاتورة شراء', module: 'المشتريات', details: `${prevInv.number} — ${supplier.name}`, severity: 'info' }
+    );
+    this.notify(this.t(`تم تحديث فاتورة الشراء ${prevInv.number}`, `Purchase ${prevInv.number} updated`), 'success');
+    return true;
+  }
+
+  deletePurchase(id: string): void {
+    const target = this.state().purchases.find((p) => p.id === id);
+    if (!target) return;
+    this.updateState(
+      (prev) => {
+        const updatedProducts = prev.products.map((p) => {
+          const line = target.items.find((it) => it.productId === p.id);
+          return line ? { ...p, stock: Math.max(0, p.stock - line.qty) } : p;
+        });
+        const rem = Math.max(0, target.totalCost - target.paidAmount);
+        const updatedSuppliers = prev.suppliers.map((sup) =>
+          sup.id === target.supplierId
+            ? { ...sup, totalSupplied: Math.max(0, sup.totalSupplied - target.totalCost), balanceDue: Math.max(0, sup.balanceDue - rem) }
+            : sup
+        );
+        return {
+          ...prev,
+          products: updatedProducts,
+          suppliers: updatedSuppliers,
+          purchases: prev.purchases.filter((p) => p.id !== id),
+          treasuryBalance: prev.treasuryBalance + target.paidAmount,
+        };
+      },
+      { action: 'حذف فاتورة شراء', module: 'المشتريات', details: target.number, severity: 'warning' }
+    );
+    this.notify(this.t(`تم حذف فاتورة الشراء ${target.number}`, `Purchase ${target.number} deleted`), 'info');
+  }
+
+  deleteSale(id: string): void {
+    const target = this.state().sales.find((s) => s.id === id);
+    if (!target) return;
+    this.updateState(
+      (prev) => {
+        const updatedProducts = prev.products.map((p) => {
+          const line = target.items.find((it) => it.productId === p.id);
+          return line ? { ...p, stock: p.stock + line.qty } : p;
+        });
+        return {
+          ...prev,
+          products: updatedProducts,
+          sales: prev.sales.filter((s) => s.id !== id),
+          treasuryBalance: target.status !== 'credit' ? Math.max(0, prev.treasuryBalance - target.total) : prev.treasuryBalance,
+        };
+      },
+      { action: 'حذف فاتورة مبيعات', module: 'المبيعات', details: target.number, severity: 'warning' }
+    );
+    this.notify(this.t(`تم حذف الفاتورة ${target.number}`, `Invoice ${target.number} deleted`), 'info');
   }
 
   createExpense(category: string, description: string, amount: number): void {
@@ -732,22 +1098,62 @@ export class AppStateService {
     const s = this.state();
     const p = s.products.find((x) => x.id === productId);
     if (!p || qty <= 0) return;
-    const amount = qty * (kind === 'sale' ? p.sellPrice : p.buyPrice);
-    const number = `${kind === 'sale' ? 'SR' : 'PR'}-2026-${205 + s.returns.length}`;
+    this.recordMultiReturn({
+      kind,
+      refInvoiceNumber,
+      partyName,
+      items: [{ productId: p.id, nameAr: p.nameAr, qty, unitPrice: kind === 'sale' ? p.sellPrice : p.buyPrice }],
+      discount: 0,
+      taxRate: 0,
+      taxAmount: 0,
+      reason,
+    });
+  }
+
+  recordMultiReturn(input: MultiReturnInput): void {
+    if (input.items.length === 0) return;
+    const s = this.state();
+    const subtotal = input.items.reduce((sum, it) => sum + it.qty * it.unitPrice, 0);
+    const discount = Math.max(0, Math.min(subtotal, input.discount ?? 0));
+    const taxRate = Math.max(0, input.taxRate ?? 0);
+    const taxAmount = input.taxAmount ?? ((subtotal - discount) * taxRate) / 100;
+    const amount = Math.max(0, subtotal - discount + taxAmount);
+    const totalQty = input.items.reduce((sum, it) => sum + it.qty, 0);
+    const first = input.items[0];
+    const displayProdName = input.items.length > 1 ? `${first.nameAr} (+${input.items.length - 1})` : first.nameAr;
+    const number = `${input.kind === 'sale' ? 'SR' : 'PR'}-2026-${205 + s.returns.length}`;
     const user = this.currentUser();
 
     this.updateState(
       (prev) => {
-        const newBalance = kind === 'sale' ? prev.treasuryBalance - amount : prev.treasuryBalance + amount;
+        const newBalance = input.kind === 'sale' ? prev.treasuryBalance - amount : prev.treasuryBalance + amount;
         return {
           ...prev,
-          products: prev.products.map((item) =>
-            item.id === productId
-              ? { ...item, stock: kind === 'sale' ? item.stock + qty : Math.max(0, item.stock - qty) }
-              : item
-          ),
+          products: prev.products.map((item) => {
+            const retLine = input.items.find((l) => l.productId === item.id);
+            if (!retLine) return item;
+            return { ...item, stock: input.kind === 'sale' ? item.stock + retLine.qty : Math.max(0, item.stock - retLine.qty) };
+          }),
           returns: [
-            { id: uid('ret'), number, kind, refInvoiceNumber, partyName, date: todayISO(), productId, productName: p.nameAr, qty, amount, reason, createdBy: user?.name || 'د. أحمد المنصور' },
+            {
+              id: uid('ret'),
+              number,
+              kind: input.kind,
+              refInvoiceNumber: input.refInvoiceNumber,
+              partyName: input.partyName,
+              date: todayISO(),
+              productId: first.productId,
+              productName: displayProdName,
+              qty: totalQty,
+              items: input.items,
+              subtotal,
+              discount,
+              taxRate,
+              taxAmount,
+              amount,
+              reason: input.reason,
+              createdBy: user?.name || 'د. أحمد المنصور',
+            },
             ...prev.returns,
           ],
           treasuryBalance: newBalance,
@@ -757,20 +1163,75 @@ export class AppStateService {
               number: `TR-${4413 + prev.treasury.length}`,
               date: todayISO(),
               time: nowTimeHHMM(),
-              type: kind === 'sale' ? 'out' : 'in',
-              description: `${kind === 'sale' ? 'مرتجع مبيعات' : 'مرتجع مشتريات'} ${number} — ${p.nameAr}`,
+              type: input.kind === 'sale' ? 'out' : 'in',
+              description: `${input.kind === 'sale' ? 'مرتجع مبيعات' : 'مرتجع مشتريات'} ${number} — ${displayProdName}`,
               amount,
               balanceAfter: newBalance,
-              source: kind === 'sale' ? 'مرتجع مبيعات' : 'مرتجع مشتريات',
+              source: input.kind === 'sale' ? 'مرتجع مبيعات' : 'مرتجع مشتريات',
               createdBy: user?.name || 'د. أحمد المنصور',
             },
             ...prev.treasury,
           ],
         };
       },
-      { action: kind === 'sale' ? 'تسجيل مرتجع مبيعات' : 'تسجيل مرتجع مشتريات', module: 'المرتجعات', details: `${number} — ${p.nameAr} (${qty})`, severity: 'warning' }
+      { action: input.kind === 'sale' ? 'تسجيل مرتجع مبيعات' : 'تسجيل مرتجع مشتريات', module: 'المرتجعات', details: `${number} — ${displayProdName} (${totalQty})`, severity: 'warning' }
     );
     this.notify(this.t(`تم تسجيل المرتجع ${number} بنجاح`, `Return ${number} recorded`), 'success');
+  }
+
+  updateReturn(id: string, input: MultiReturnInput): void {
+    const old = this.state().returns.find((r) => r.id === id);
+    if (!old || input.items.length === 0) return;
+    const subtotal = input.items.reduce((sum, it) => sum + it.qty * it.unitPrice, 0);
+    const discount = Math.max(0, Math.min(subtotal, input.discount ?? 0));
+    const taxRate = Math.max(0, input.taxRate ?? 0);
+    const taxAmount = input.taxAmount ?? ((subtotal - discount) * taxRate) / 100;
+    const amount = Math.max(0, subtotal - discount + taxAmount);
+    const totalQty = input.items.reduce((sum, it) => sum + it.qty, 0);
+    const first = input.items[0];
+    const displayProdName = input.items.length > 1 ? `${first.nameAr} (+${input.items.length - 1})` : first.nameAr;
+
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        returns: prev.returns.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                refInvoiceNumber: input.refInvoiceNumber,
+                partyName: input.partyName,
+                productId: first.productId,
+                productName: displayProdName,
+                qty: totalQty,
+                items: input.items,
+                subtotal,
+                discount,
+                taxRate,
+                taxAmount,
+                amount,
+                reason: input.reason,
+              }
+            : r
+        ),
+        treasuryBalance: old.kind === 'sale' ? prev.treasuryBalance + old.amount - amount : prev.treasuryBalance - old.amount + amount,
+      }),
+      { action: 'تعديل سند مرتجع', module: 'المرتجعات', details: old.number, severity: 'info' }
+    );
+    this.notify(this.t(`تم تحديث المرتجع ${old.number}`, `Return ${old.number} updated`), 'success');
+  }
+
+  deleteReturn(id: string): void {
+    const target = this.state().returns.find((r) => r.id === id);
+    if (!target) return;
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        returns: prev.returns.filter((r) => r.id !== id),
+        treasuryBalance: target.kind === 'sale' ? prev.treasuryBalance + target.amount : Math.max(0, prev.treasuryBalance - target.amount),
+      }),
+      { action: 'حذف سند مرتجع', module: 'المرتجعات', details: target.number, severity: 'warning' }
+    );
+    this.notify(this.t(`تم حذف المرتجع ${target.number}`, `Return ${target.number} deleted`), 'info');
   }
 
   payCustomerDebt(customerId: string, amount: number): void {
@@ -995,6 +1456,75 @@ export class AppStateService {
       { action: 'حذف صنف', module: 'الأصناف', details: target?.nameAr || id, severity: 'warning' }
     );
     this.notify(this.t('تم حذف الصنف', 'Product removed'), 'info');
+  }
+
+  addProductBarcode(productId: string, code: string, type: 'internal' | 'gtin' | 'regulatory', label?: string): boolean {
+    const clean = code.trim();
+    if (!clean) return false;
+    const target = this.state().products.find((p) => p.id === productId);
+    if (!target) return false;
+    const exists =
+      target.barcode === clean ||
+      target.gtin === clean ||
+      (target.extraBarcodes || []).some((b) => b.code === clean);
+    if (exists) {
+      this.notify(this.t('هذا الباركود مسجل مسبقاً لنفس الصنف', 'Barcode already exists for this product'), 'warning');
+      return false;
+    }
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        products: prev.products.map((p) => {
+          if (p.id !== productId) return p;
+          const next = [
+            ...(p.extraBarcodes || []),
+            { id: uid('bc'), code: clean, type, label: label?.trim() || undefined, isPrimary: false },
+          ];
+          return {
+            ...p,
+            gtin: type === 'gtin' && !p.gtin ? clean : p.gtin,
+            extraBarcodes: next,
+          };
+        }),
+      }),
+      { action: 'إضافة باركود للصنف', module: 'باركود الأصناف', details: `${target.nameAr}: ${clean}`, severity: 'success' }
+    );
+    this.notify(this.t('تمت إضافة الباركود للصنف', 'Barcode added to product'), 'success');
+    return true;
+  }
+
+  removeProductBarcode(productId: string, barcodeId: string): void {
+    this.updateState((prev) => ({
+      ...prev,
+      products: prev.products.map((p) =>
+        p.id === productId
+          ? { ...p, extraBarcodes: (p.extraBarcodes || []).filter((b) => b.id !== barcodeId) }
+          : p
+      ),
+    }));
+    this.notify(this.t('تم حذف الباركود الإضافي', 'Extra barcode removed'), 'info');
+  }
+
+  setPrimaryBarcode(productId: string, newPrimaryCode: string): void {
+    const clean = newPrimaryCode.trim();
+    if (!clean) return;
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        products: prev.products.map((p) => {
+          if (p.id !== productId || p.barcode === clean) return p;
+          const oldPrimary = p.barcode;
+          const filtered = (p.extraBarcodes || []).filter((b) => b.code !== clean);
+          const hasOld = filtered.some((b) => b.code === oldPrimary);
+          const nextExtras = hasOld
+            ? filtered
+            : [{ id: uid('bc'), code: oldPrimary, type: 'internal' as const, label: this.t('باركود سابق', 'Previous'), isPrimary: false }, ...filtered];
+          return { ...p, barcode: clean, extraBarcodes: nextExtras };
+        }),
+      }),
+      { action: 'تعيين باركود أساسي', module: 'باركود الأصناف', details: clean, severity: 'info' }
+    );
+    this.notify(this.t('تم تعيين الباركود كرئيسي للصنف', 'Primary barcode updated'), 'success');
   }
 
   resetDemoData(): void {
@@ -1271,7 +1801,7 @@ export class AppStateService {
     }
 
     if (due) {
-      this.createBackupSnapshot('auto');
+      this.ngZone.run(() => this.createBackupSnapshot('auto'));
     }
   }
 }
