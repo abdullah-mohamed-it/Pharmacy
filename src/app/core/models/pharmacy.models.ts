@@ -371,6 +371,10 @@ export interface ShiftSession {
   totalSales: number;
   cashCollected: number;
   status: 'open' | 'closed';
+  actualCash?: number;
+  expectedCash?: number;
+  cashVariance?: number;
+  closeNotes?: string;
 }
 
 export interface RasdAlert {
@@ -458,6 +462,8 @@ export interface StoreSettings {
   enableLowStockAlerts: boolean;
   nearExpiryDaysThreshold: number;
   loginBgImage?: string;
+  requireReturnPin?: boolean;
+  returnPin?: string;
 }
 
 export interface HeldCart {

@@ -6,6 +6,8 @@ import { AppStateService } from '../../core/services/app-state.service';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
+import { DatePickerComponent } from '../../shared/components/date-picker.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
@@ -28,7 +30,7 @@ import {
   selector: 'app-offers',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, PaginationComponent, DatePickerComponent, StatusLabelComponent, SearchLookupButtonComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -84,7 +86,7 @@ import {
               </tr>
             </thead>
             <tbody>
-              @for (o of filtered(); track o.id) {
+              @for (o of pagedOffers(); track o.id) {
                 <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                   <td [class]="tableTdCls + ' font-semibold'">{{ o.nameAr }}</td>
                   <td [class]="tableTdCls">{{ o.scope }}</td>
@@ -115,6 +117,13 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="filtered().length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event); page.set(1)"
+        />
       </div>
 
       <app-modal [open]="open()" (closed)="open.set(false)" [title]="editingId() ? app.t('تعديل العرض الترويجي', 'Edit Offer') : app.t('إنشاء عرض ترويجي', 'Create Offer')" size="sm">
@@ -134,7 +143,10 @@ import {
               <input type="number" min="1" required name="dv" [ngModel]="discountValue()" (ngModelChange)="discountValue.set($event)" [class]="inputCls + ' font-data'" />
             </div>
           </div>
-          <div><label class="block text-xs font-semibold mb-1">{{ app.t('تاريخ الانتهاء', 'End Date') }}</label><input type="date" required name="ed" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)" [class]="inputCls + ' font-data'" /></div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">{{ app.t('تاريخ الانتهاء', 'End Date') }}</label>
+            <app-date-picker [value]="endDate()" (valueChange)="endDate.set($event)" />
+          </div>
         </form>
         <div footer class="flex items-center gap-2">
           <button type="button" (click)="open.set(false)" [class]="btnSecondaryCls">{{ app.t('إلغاء', 'Cancel') }}</button>
@@ -198,6 +210,8 @@ export class OffersComponent {
   readonly app = inject(AppStateService);
   readonly open = signal(false);
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly confirmDelete = signal<OfferItem | null>(null);
   readonly previewTarget = signal<OfferItem | null>(null);
@@ -225,6 +239,11 @@ export class OffersComponent {
   readonly filtered = computed(() => {
     const q = this.search().trim().toLowerCase();
     return this.app.state().offers.filter((o) => !q || o.nameAr.toLowerCase().includes(q) || o.scope.toLowerCase().includes(q));
+  });
+
+  readonly pagedOffers = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   readonly offerLookupItems = computed<PickerItem[]>(() =>

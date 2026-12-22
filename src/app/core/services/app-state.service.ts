@@ -16,6 +16,7 @@ import {
   Product,
   PurchaseInvoice,
   SaleInvoice,
+  ShiftSession,
   StoreSettings,
   ThemeMode,
   ToastMessage,
@@ -1304,19 +1305,37 @@ export class AppStateService {
     this.notify(this.t('تم سداد الدفعة للمورد بنجاح', 'Supplier payment recorded'), 'success');
   }
 
-  closeShift(shiftId: string): string | null {
+  closeShift(shiftId: string, opts?: { actualCash?: number; notes?: string }): ShiftSession | null {
     const shift = this.state().shifts.find((s) => s.id === shiftId);
     if (!shift) return null;
     const closedAt = nowTimestamp();
+    const expectedCash = shift.openingCash + shift.cashCollected;
+    const actualCash = opts?.actualCash !== undefined && Number.isFinite(opts.actualCash) ? opts.actualCash : expectedCash;
+    const cashVariance = actualCash - expectedCash;
+    const closeNotes = opts?.notes?.trim() || undefined;
+    const updatedShift: ShiftSession = {
+      ...shift,
+      status: 'closed',
+      closedAt,
+      expectedCash,
+      actualCash,
+      cashVariance,
+      closeNotes,
+    };
     this.updateState(
       (prev) => ({
         ...prev,
-        shifts: prev.shifts.map((s) => (s.id === shiftId ? { ...s, status: 'closed', closedAt } : s)),
+        shifts: prev.shifts.map((s) => (s.id === shiftId ? updatedShift : s)),
       }),
-      { action: 'إغلاق وردية', module: 'الورديات', details: `إغلاق جلسة ${shift.userName} (${shift.totalSales.toFixed(2)} ${this.currencyAr()})`, severity: 'info' }
+      {
+        action: 'إغلاق وردية',
+        module: 'الورديات',
+        details: `إغلاق جلسة ${shift.userName} (${shift.totalSales.toFixed(2)} ${this.currencyAr()} · فارق ${cashVariance.toFixed(2)})`,
+        severity: Math.abs(cashVariance) > 0.01 ? 'warning' : 'info',
+      }
     );
     this.notify(this.t(`تم إغلاق وردية ${shift.userName}`, `Closed shift for ${shift.userName}`), 'info');
-    return closedAt;
+    return updatedShift;
   }
 
   openShift(openingCash: number): void {

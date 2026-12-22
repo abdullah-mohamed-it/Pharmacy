@@ -6,6 +6,7 @@ import { AppStateService } from '../../core/services/app-state.service';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
@@ -32,7 +33,7 @@ import {
   selector: 'app-customers',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, SearchLookupButtonComponent, StatusLabelComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, PaginationComponent, SearchLookupButtonComponent, StatusLabelComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -63,7 +64,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('بحث باسم العميل أو الهاتف أو البريد...', 'Search name, phone, or email...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -71,11 +72,11 @@ import {
               <app-search-lookup-button
                 [items]="customerLookupItems()"
                 [title]="app.t('دليل البحث في العملاء', 'Browse Customers')"
-                (picked)="search.set($event.label)"
+                (picked)="search.set($event.label); page.set(1)"
               />
             </div>
           </div>
-          <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" [class]="inputCls + ' sm:w-44'">
+          <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); page.set(1)" [class]="inputCls + ' sm:w-44'">
             <option value="all">{{ app.t('كل العملاء', 'All Customers') }}</option>
             <option value="credit">{{ app.t('عليهم مديونية', 'With Balance Due') }}</option>
             <option value="settled">{{ app.t('خالص الحساب', 'Settled') }}</option>
@@ -104,7 +105,7 @@ import {
                   </td>
                 </tr>
               } @else {
-                @for (c of filtered(); track c.id) {
+                @for (c of pagedCustomers(); track c.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-semibold'">{{ c.name }}</td>
                     <td [class]="tableTdCls + ' font-data text-xs'">{{ c.phone }}</td>
@@ -118,15 +119,20 @@ import {
                       <app-status-label [tone]="c.balanceDue > 0 ? 'warning' : 'success'" [label]="c.balanceDue > 0 ? app.t('آجل نشط', 'Credit Active') : app.t('خالص', 'Settled')" />
                     </td>
                     <td [class]="tableTdCls">
-                      <div class="flex items-center gap-1.5">
+                      <div class="inline-flex items-center gap-1.5 whitespace-nowrap">
                         <button type="button" (click)="previewTarget.set(c)" [class]="iconBtnViewCls" [title]="app.t('معاينة', 'Preview')" [attr.aria-label]="app.t('معاينة', 'Preview')">
                           <lucide-icon name="Eye" [size]="15" />
                         </button>
-                        @if (c.balanceDue > 0) {
-                          <button type="button" (click)="openPay(c.id, c.name, c.balanceDue)" [class]="iconBtnSuccessCls" [title]="app.t('تحصيل مديونية', 'Collect Payment')" [attr.aria-label]="app.t('تحصيل مديونية', 'Collect Payment')">
-                            <lucide-icon name="CreditCard" [size]="15" />
-                          </button>
-                        }
+                        <button
+                          type="button"
+                          [disabled]="c.balanceDue <= 0"
+                          (click)="c.balanceDue > 0 && openPay(c.id, c.name, c.balanceDue)"
+                          [class]="c.balanceDue > 0 ? iconBtnSuccessCls : 'w-8 h-8 rounded-lg inline-flex items-center justify-center border border-[#E2E8F0] dark:border-[#272C3B] text-[#CBD5E1] dark:text-[#475569] opacity-55 cursor-not-allowed'"
+                          [title]="c.balanceDue > 0 ? app.t('تحصيل مديونية', 'Collect Payment') : app.t('خالص الحساب — لا توجد مديونية', 'Settled — No balance due')"
+                          [attr.aria-label]="app.t('تحصيل مديونية', 'Collect Payment')"
+                        >
+                          <lucide-icon name="CreditCard" [size]="15" />
+                        </button>
                         <button type="button" (click)="openEdit(c)" [class]="iconBtnEditCls" [title]="app.t('تعديل', 'Edit')" [attr.aria-label]="app.t('تعديل', 'Edit')">
                           <lucide-icon name="Edit3" [size]="15" />
                         </button>
@@ -141,6 +147,13 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="filtered().length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event); page.set(1)"
+        />
       </div>
 
       <!-- Add / Edit Modal -->
@@ -269,6 +282,8 @@ import {
 export class CustomersComponent {
   readonly app = inject(AppStateService);
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly statusFilter = signal('all');
   readonly formOpen = signal(false);
   readonly editingId = signal<string | null>(null);
@@ -317,6 +332,11 @@ export class CustomersComponent {
       const okQ = !q || c.name.toLowerCase().includes(q) || c.phone.includes(q) || (c.email || '').toLowerCase().includes(q);
       return okF && okQ;
     });
+  });
+
+  readonly pagedCustomers = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   readonly creditCount = computed(() => this.app.state().customers.filter((c) => c.balanceDue > 0).length);

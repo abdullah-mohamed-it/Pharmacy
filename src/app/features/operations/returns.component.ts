@@ -13,6 +13,7 @@ import { EmptyStateComponent } from '../../shared/components/empty-state.compone
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import {
   btnDangerCls,
   btnPrimaryCls,
@@ -35,6 +36,10 @@ import {
 interface DraftReturnLine {
   id: string;
   productId: string;
+  nameAr: string;
+  soldQty: number;
+  alreadyReturned: number;
+  maxReturnable: number;
   qty: number;
   unitPrice: number;
 }
@@ -53,6 +58,7 @@ interface DraftReturnLine {
     KpiCardComponent,
     ModalComponent,
     PageHeaderComponent,
+    PaginationComponent,
   ],
   template: `
     @if (mode() === 'list') {
@@ -88,7 +94,7 @@ interface DraftReturnLine {
             <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-[#737686]">
               <lucide-icon name="Search" [size]="16" class="flex items-center" />
             </span>
-            <input type="text" [ngModel]="search()" (ngModelChange)="search.set($event)" [placeholder]="app.t('بحث برقم السند أو الفاتورة أو الطرف...', 'Search return #, invoice, or party...')" [class]="inputIconCls + ' pe-11'" />
+            <input type="text" [ngModel]="search()" (ngModelChange)="search.set($event); page.set(1)" [placeholder]="app.t('بحث برقم السند أو الفاتورة أو الطرف...', 'Search return #, invoice, or party...')" [class]="inputIconCls + ' pe-11'" />
             <div class="absolute inset-y-0 end-1.5 flex items-center">
               <app-search-lookup-button
                 [items]="returnLookupItems()"
@@ -119,7 +125,7 @@ interface DraftReturnLine {
                 @if (filtered().length === 0) {
                   <tr><td colspan="8"><app-empty-state icon="Undo2" [title]="app.t('لا توجد مرتجعات مسجلة', 'No returns recorded')" /></td></tr>
                 } @else {
-                  @for (r of filtered(); track r.id) {
+                  @for (r of pagedReturns(); track r.id) {
                     <tr class="odd:bg-transparent even:bg-[#F8FAFD] dark:even:bg-[#191E2B]/40 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                       <td [class]="tableTdCls + ' font-mono font-extrabold text-[#0057D9] dark:text-[#60A5FA] whitespace-nowrap'">{{ r.number }}</td>
                       <td [class]="tableTdCls + ' font-mono text-xs whitespace-nowrap'">{{ r.refInvoiceNumber }}</td>
@@ -150,6 +156,13 @@ interface DraftReturnLine {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filtered().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event); page.set(1)"
+          />
         </div>
       </div>
     } @else {
@@ -179,74 +192,87 @@ interface DraftReturnLine {
         </div>
 
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <!-- LEFT: Items Builder (7 cols) -->
+          <!-- LEFT: Invoice Verification & Only Invoice Items (7 cols) -->
           <div class="xl:col-span-7 space-y-4">
             <div [class]="cardCls + ' p-4 space-y-3'">
               <h2 class="text-sm font-extrabold text-[#0B1739] dark:text-white flex items-center gap-2">
-                <lucide-icon name="ScanBarcode" [size]="17" class="text-[#0057D9]" />
-                {{ app.t('إضافة أصناف مرتجعة', 'Add Returned Items') }}
+                <lucide-icon name="ShieldCheck" [size]="17" class="text-[#0057D9]" />
+                {{ kind() === 'sale' ? app.t('اختر فاتورة البيع الأصلية (إلزامي)', 'Select Original Sale Invoice (Required)') : app.t('اختر فاتورة الشراء الأصلية (إلزامي)', 'Select Original Purchase Invoice (Required)') }}<span [class]="reqStarCls">*</span>
               </h2>
-              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                <div class="sm:col-span-5 relative">
-                  <lucide-icon name="ScanBarcode" [size]="16" class="text-[#0057D9] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    [ngModel]="barcodeScan()"
-                    (ngModelChange)="barcodeScan.set($event)"
-                    (keydown.enter)="handleBarcodeScan()"
-                    [placeholder]="app.t('امسح الباركود + Enter...', 'Scan barcode + Enter...')"
-                    [class]="inputCls + ' ps-10 font-mono'"
-                    dir="ltr"
-                  />
-                </div>
-                <div class="sm:col-span-7">
-                  <app-entity-picker
-                    [items]="productPickerItems()"
-                    [value]="pickerProdId()"
-                    (itemSelected)="onPickerAdd($event)"
-                    [placeholder]="app.t('ابحث واختر صنفاً لإضافته...', 'Search product to add...')"
-                    [allowBarcodeScan]="true"
-                  />
-                </div>
-              </div>
-              @if (submitted() && lines().length === 0) {
-                <p [class]="fieldErrorCls"><lucide-icon name="AlertCircle" [size]="13" /> {{ app.t('أضف صنفاً واحداً على الأقل للمرتجع', 'Add at least one item') }}</p>
+              <app-entity-picker
+                [items]="invoicePickerItems()"
+                [value]="selectedInvoiceId()"
+                (valueChange)="onInvoiceSelected($event)"
+                [placeholder]="app.t('ابحث برقم الفاتورة أو اسم العميل / المورد...', 'Search invoice # or party name...')"
+                [popupTitle]="kind() === 'sale' ? app.t('اختيار فاتورة البيع للمرتجع', 'Select Sale Invoice') : app.t('اختيار فاتورة الشراء للمرتجع', 'Select Purchase Invoice')"
+                [invalid]="submitted() && !refNum().trim()"
+              />
+              @if (submitted() && !refNum().trim()) {
+                <p [class]="fieldErrorCls"><lucide-icon name="AlertCircle" [size]="13" /> {{ app.t('يجب اختيار فاتورة أصلية أولاً — لا يمكن إرجاع أصناف غير مسجلة بالفاتورة', 'Select an original invoice first') }}</p>
               }
+              <p class="text-[11px] text-[#64748B]">
+                {{ app.t('لضمان دقة الجرد، يظهر هنا فقط أصناف الفاتورة المختارة مع الحد الأقصى للكمية القابلة للإرجاع.', 'For inventory integrity, only items from the selected invoice appear with returnable quantity caps.') }}
+              </p>
             </div>
 
             <div [class]="cardCls + ' overflow-hidden'">
-              <div class="px-4 py-3 bg-[#F6F8FE] dark:bg-[#1B2233] border-b border-[#E3E7F5] dark:border-[#272C3B] text-xs font-extrabold">
-                {{ app.t('قائمة الأصناف المرتجعة', 'Returned Line Items') }} ({{ lines().length }})
+              <div class="px-4 py-3 bg-[#F6F8FE] dark:bg-[#1B2233] border-b border-[#E3E7F5] dark:border-[#272C3B] flex items-center justify-between text-xs font-extrabold">
+                <span>{{ app.t('أصناف الفاتورة المختارة القابلة للإرجاع', 'Verified Invoice Line Items') }} ({{ lines().length }})</span>
+                @if (refNum()) {
+                  <span class="font-mono text-[#0057D9]">{{ refNum() }}</span>
+                }
               </div>
               @if (lines().length === 0) {
                 <div class="py-14 text-center text-sm text-[#737686]">
-                  {{ app.t('لا توجد أصناف مضافة للمرتجع بعد', 'No items added yet') }}
+                  {{ app.t('اختر فاتورة من الأعلى لعرض أصنافها والتحقق منها', 'Select an invoice above to load its items') }}
                 </div>
               } @else {
-                <div class="divide-y divide-[#EDEDF8] dark:divide-[#23293A]">
-                  @for (line of lines(); track line.id; let idx = $index) {
-                    <div class="p-4 flex flex-wrap sm:flex-nowrap items-end gap-3">
-                      <div class="flex-1 min-w-[160px]">
-                        <div class="font-bold text-sm">{{ prodName(line.productId) }}</div>
-                        <div class="text-[11px] font-mono text-[#64748B]">{{ prodBarcode(line.productId) }}</div>
-                      </div>
-                      <div class="w-24">
-                        <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('الكمية', 'Qty') }}<span [class]="reqStarCls">*</span></label>
-                        <input type="number" min="1" [ngModel]="line.qty" (ngModelChange)="updateLine(idx, 'qty', +$event || 1)" [class]="inputCls + ' py-1.5 text-xs font-mono text-center font-bold'" />
-                      </div>
-                      <div class="w-32">
-                        <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('سعر الوحدة', 'Unit Price') }}<span [class]="reqStarCls">*</span></label>
-                        <input type="number" min="0.01" step="0.01" [ngModel]="line.unitPrice" (ngModelChange)="updateLine(idx, 'unitPrice', +$event || 0)" [class]="inputCls + ' py-1.5 text-xs font-mono font-bold'" />
-                      </div>
-                      <div class="w-28 text-end font-mono text-sm font-extrabold text-[#BA1A1A] pb-2">
-                        {{ fmtMoney(line.qty * line.unitPrice) }}
-                      </div>
-                      <button type="button" (click)="removeLine(idx)" [class]="iconBtnDangerCls" [title]="app.t('حذف', 'Remove')">
-                        <lucide-icon name="Trash2" [size]="14" />
-                      </button>
-                    </div>
-                  }
+                <div class="overflow-x-auto">
+                  <table class="w-full text-xs">
+                    <thead>
+                      <tr>
+                        <th [class]="tableThCls">{{ app.t('الصنف', 'Product') }}</th>
+                        <th [class]="tableThCls + ' text-center'">{{ app.t('الكمية بالفاتورة', 'Orig Qty') }}</th>
+                        <th [class]="tableThCls + ' text-center'">{{ app.t('مرتجع سابقاً', 'Returned') }}</th>
+                        <th [class]="tableThCls + ' text-center'">{{ app.t('المتاح للإرجاع', 'Max') }}</th>
+                        <th [class]="tableThCls + ' text-center'">{{ app.t('كمية الإرجاع', 'Return Qty') }}</th>
+                        <th [class]="tableThCls + ' text-end'">{{ app.t('السعر', 'Price') }}</th>
+                        <th [class]="tableThCls + ' text-end'">{{ app.t('الإجمالي', 'Total') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#EDEDF8] dark:divide-[#23293A]">
+                      @for (line of lines(); track line.id; let idx = $index) {
+                        <tr [class]="line.qty > 0 ? 'bg-[#BA1A1A]/[0.04]' : ''">
+                          <td [class]="tableTdCls">
+                            <div class="font-bold text-sm">{{ line.nameAr || prodName(line.productId) }}</div>
+                            <div class="text-[11px] font-mono text-[#64748B]">{{ prodBarcode(line.productId) }}</div>
+                          </td>
+                          <td [class]="tableTdCls + ' text-center font-mono font-bold'">{{ line.soldQty }}</td>
+                          <td [class]="tableTdCls + ' text-center font-mono text-[#BA1A1A]'">{{ line.alreadyReturned }}</td>
+                          <td [class]="tableTdCls + ' text-center font-mono font-bold text-[#0F7A43]'">{{ line.maxReturnable }}</td>
+                          <td [class]="tableTdCls + ' text-center'">
+                            <input
+                              type="number"
+                              min="0"
+                              [max]="line.maxReturnable"
+                              [disabled]="line.maxReturnable <= 0"
+                              [ngModel]="line.qty"
+                              (ngModelChange)="updateReturnQty(idx, $event)"
+                              [class]="inputCls + ' w-20 mx-auto py-1 text-xs font-mono text-center font-bold'"
+                            />
+                          </td>
+                          <td [class]="tableTdCls + ' text-end font-mono'">{{ fmtMoney(line.unitPrice) }}</td>
+                          <td [class]="tableTdCls + ' text-end font-mono font-extrabold text-[#BA1A1A]'">{{ fmtMoney(line.qty * line.unitPrice) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
                 </div>
+                @if (submitted() && activeReturnLines().length === 0) {
+                  <p class="p-3 text-xs font-bold text-[#BA1A1A] border-t border-[#EDEDF8]">
+                    {{ app.t('حدد كمية إرجاع (1 فأكثر) لصنف واحد على الأقل من الفاتورة', 'Set return quantity (>= 1) for at least one item') }}
+                  </p>
+                }
               }
             </div>
           </div>
@@ -400,11 +426,14 @@ export class ReturnsComponent implements OnInit {
   readonly mode = signal<'list' | 'form'>('list');
   readonly kind = signal<'sale' | 'purchase'>('sale');
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly previewRec = signal<ReturnRecord | null>(null);
   readonly confirmDelete = signal<ReturnRecord | null>(null);
   readonly submitted = signal(false);
 
+  readonly selectedInvoiceId = signal('');
   readonly refNum = signal('');
   readonly party = signal('');
   readonly selectedPartyId = signal('');
@@ -438,6 +467,32 @@ export class ReturnsComponent implements OnInit {
       .state()
       .returns.filter((r) => r.kind === this.kind())
       .filter((r) => !q || r.number.toLowerCase().includes(q) || r.refInvoiceNumber.toLowerCase().includes(q) || r.partyName.toLowerCase().includes(q) || r.productName.toLowerCase().includes(q));
+  });
+
+  readonly pagedReturns = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
+  });
+
+  readonly activeReturnLines = computed(() => this.lines().filter((l) => l.qty > 0));
+
+  readonly invoicePickerItems = computed<PickerItem[]>(() => {
+    if (this.kind() === 'sale') {
+      return this.app.state().sales.map((inv) => ({
+        id: inv.id,
+        label: inv.number,
+        sublabel: `${inv.customerName} · ${inv.date}`,
+        badge: `${inv.items.length} ${this.app.t('أصناف', 'items')}`,
+        meta: this.fmtMoney(inv.total),
+      }));
+    }
+    return this.app.state().purchases.map((inv) => ({
+      id: inv.id,
+      label: inv.number,
+      sublabel: `${inv.supplierName} · ${inv.date}`,
+      badge: `${inv.items.length} ${this.app.t('أصناف', 'items')}`,
+      meta: this.fmtMoney(inv.totalCost),
+    }));
   });
 
   readonly productPickerItems = computed<PickerItem[]>(() =>
@@ -505,50 +560,85 @@ export class ReturnsComponent implements OnInit {
     this.party.set(item?.label || '');
   }
 
-  addProductById(productId: string): void {
-    const prod = this.app.state().products.find((p) => p.id === productId);
-    if (!prod) return;
-    const price = this.kind() === 'sale' ? prod.sellPrice : prod.buyPrice;
-    this.lines.update((list) => [...list, { id: uid('rl'), productId: prod.id, qty: 1, unitPrice: price || 10 }]);
-  }
-
-  handleBarcodeScan(): void {
-    const code = this.barcodeScan().trim().toLowerCase();
-    if (!code) return;
-    const found = this.app.state().products.find(
-      (p) =>
-        p.barcode.toLowerCase() === code ||
-        p.gtin?.toLowerCase() === code ||
-        (p.extraBarcodes?.some((b) => b.code.toLowerCase() === code) ?? false) ||
-        p.nameAr.toLowerCase().includes(code)
-    );
-    if (found) {
-      this.addProductById(found.id);
-      this.barcodeScan.set('');
+  onInvoiceSelected(invId: string): void {
+    this.selectedInvoiceId.set(invId);
+    if (!invId) {
+      this.refNum.set('');
+      this.lines.set([]);
+      return;
+    }
+    const s = this.app.state();
+    if (this.kind() === 'sale') {
+      const inv = s.sales.find((x) => x.id === invId);
+      if (!inv) return;
+      this.refNum.set(inv.number);
+      this.party.set(inv.customerName);
+      this.selectedPartyId.set(inv.customerId);
+      const prevReturns = s.returns.filter((r) => r.kind === 'sale' && r.refInvoiceNumber === inv.number && r.id !== this.editingId());
+      this.lines.set(
+        inv.items.map((it) => {
+          const alreadyReturned = prevReturns.reduce((sum, r) => {
+            if (r.items?.length) return sum + r.items.filter((x) => x.productId === it.productId).reduce((a, b) => a + b.qty, 0);
+            return sum + (r.productId === it.productId ? r.qty : 0);
+          }, 0);
+          const maxReturnable = Math.max(0, it.qty - alreadyReturned);
+          return {
+            id: uid('rl'),
+            productId: it.productId,
+            nameAr: it.nameAr,
+            soldQty: it.qty,
+            alreadyReturned,
+            maxReturnable,
+            qty: 0,
+            unitPrice: it.unitPrice,
+          };
+        })
+      );
     } else {
-      this.app.notify(this.app.t('لم يتم العثور على الصنف', 'Product not found'), 'warning');
+      const inv = s.purchases.find((x) => x.id === invId);
+      if (!inv) return;
+      this.refNum.set(inv.number);
+      this.party.set(inv.supplierName);
+      this.selectedPartyId.set(inv.supplierId);
+      const prevReturns = s.returns.filter((r) => r.kind === 'purchase' && r.refInvoiceNumber === inv.number && r.id !== this.editingId());
+      this.lines.set(
+        inv.items.map((it) => {
+          const alreadyReturned = prevReturns.reduce((sum, r) => {
+            if (r.items?.length) return sum + r.items.filter((x) => x.productId === it.productId).reduce((a, b) => a + b.qty, 0);
+            return sum + (r.productId === it.productId ? r.qty : 0);
+          }, 0);
+          const maxReturnable = Math.max(0, it.qty - alreadyReturned);
+          return {
+            id: uid('rl'),
+            productId: it.productId,
+            nameAr: it.nameAr,
+            soldQty: it.qty,
+            alreadyReturned,
+            maxReturnable,
+            qty: 0,
+            unitPrice: it.unitCost,
+          };
+        })
+      );
     }
   }
 
-  onPickerAdd(item: PickerItem | null): void {
-    if (!item) return;
-    this.addProductById(item.id);
-    this.pickerProdId.set('');
+  updateReturnQty(idx: number, raw: number | string): void {
+    this.lines.update((prev) =>
+      prev.map((l, i) => {
+        if (i !== idx) return l;
+        const val = Math.max(0, Math.min(l.maxReturnable, parseInt(String(raw), 10) || 0));
+        return { ...l, qty: val };
+      })
+    );
   }
 
   openNew(): void {
-    const s = this.app.state();
     this.editingId.set(null);
-    this.refNum.set(this.kind() === 'sale' ? s.sales[0]?.number || 'INV-2026-8412' : s.purchases[0]?.number || 'PUR-2026-4410');
-    if (this.kind() === 'sale') {
-      const c = s.customers[1] || s.customers[0];
-      this.selectedPartyId.set(c?.id || '');
-      this.party.set(c?.name || '');
-    } else {
-      const sup = s.suppliers[0];
-      this.selectedPartyId.set(sup?.id || '');
-      this.party.set(sup?.name || '');
-    }
+    this.selectedInvoiceId.set('');
+    this.refNum.set('');
+    this.selectedPartyId.set('');
+    this.party.set('');
     this.discount.set(0);
     this.taxRate.set(this.app.countryProfile().vatRate);
     this.reason.set('');
@@ -563,13 +653,28 @@ export class ReturnsComponent implements OnInit {
     this.refNum.set(r.refInvoiceNumber);
     this.party.set(r.partyName);
     this.selectedPartyId.set('');
+    const s = this.app.state();
+    const matchedInv = this.kind() === 'sale'
+      ? s.sales.find((x) => x.number === r.refInvoiceNumber)
+      : s.purchases.find((x) => x.number === r.refInvoiceNumber);
+    this.selectedInvoiceId.set(matchedInv?.id || '');
     this.discount.set(r.discount || 0);
     this.taxRate.set(r.taxRate || 0);
     this.reason.set(r.reason);
+    const items = r.items?.length
+      ? r.items
+      : [{ productId: r.productId, nameAr: r.productName, qty: r.qty, unitPrice: r.amount / Math.max(1, r.qty) }];
     this.lines.set(
-      r.items?.length
-        ? r.items.map((i) => ({ id: uid('rl'), productId: i.productId, qty: i.qty, unitPrice: i.unitPrice }))
-        : [{ id: uid('rl'), productId: r.productId, qty: r.qty, unitPrice: r.amount / Math.max(1, r.qty) }]
+      items.map((i) => ({
+        id: uid('rl'),
+        productId: i.productId,
+        nameAr: i.nameAr,
+        soldQty: i.qty,
+        alreadyReturned: 0,
+        maxReturnable: Math.max(i.qty, 1),
+        qty: i.qty,
+        unitPrice: i.unitPrice,
+      }))
     );
     this.submitted.set(false);
     this.mode.set('form');
@@ -590,19 +695,18 @@ export class ReturnsComponent implements OnInit {
 
   submit(): void {
     this.submitted.set(true);
-    if (!this.refNum().trim() || !this.party().trim() || !this.reason().trim() || this.lines().length === 0) {
-      this.app.notify(this.app.t('يرجى إكمال جميع الحقول الإجبارية وإضافة صنف واحد على الأقل', 'Complete required (*) fields and add at least one item'), 'warning');
+    const active = this.lines().filter((l) => l.qty > 0);
+    if (!this.refNum().trim() || !this.party().trim() || !this.reason().trim() || active.length === 0) {
+      this.app.notify(this.app.t('يرجى اختيار الفاتورة الأصلية وتحديد كمية إرجاع وسبب الإرجاع', 'Select original invoice, return quantities, and reason'), 'warning');
       return;
     }
     const prods = this.app.state().products;
-    const items = this.lines()
-      .filter((l) => l.qty > 0)
-      .map((l) => ({
-        productId: l.productId,
-        nameAr: prods.find((p) => p.id === l.productId)?.nameAr || l.productId,
-        qty: l.qty,
-        unitPrice: l.unitPrice,
-      }));
+    const items = active.map((l) => ({
+      productId: l.productId,
+      nameAr: l.nameAr || prods.find((p) => p.id === l.productId)?.nameAr || l.productId,
+      qty: l.qty,
+      unitPrice: l.unitPrice,
+    }));
     const sum = this.summary();
     const payload = {
       kind: this.kind(),

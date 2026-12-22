@@ -25,7 +25,7 @@ import { PickerItem } from './entity-picker.component';
       <button
         type="button"
         (click)="open()"
-        class="w-8 h-8 rounded-lg bg-[#0057D9]/10 hover:bg-[#0057D9] text-[#0057D9] hover:text-white dark:bg-[#3B82F6]/15 dark:text-[#60A5FA] dark:hover:bg-[#3B82F6] dark:hover:text-white flex items-center justify-center transition-all shrink-0 cursor-pointer"
+        class="w-8 h-8 rounded-lg bg-[#0047B3] hover:bg-[#00358A] text-white shadow-sm flex items-center justify-center transition-all shrink-0 cursor-pointer"
         [title]="title() || app.t('فتح نافذة البحث الشامل', 'Open full search popup')"
       >
         <lucide-icon [name]="allowBarcodeScan() ? 'ScanBarcode' : 'Search'" [size]="15" class="flex items-center" />

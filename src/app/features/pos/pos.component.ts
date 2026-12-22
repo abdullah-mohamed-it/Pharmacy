@@ -68,36 +68,54 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
     } @else {
       <div class="space-y-4">
         <!-- Keyboard Shortcuts Ribbon -->
-        <div class="rounded-xl bg-[#061A4D] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold">
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="inline-flex items-center gap-1.5">
+        <div class="rounded-xl bg-[#061A4D] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold shadow-sm">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span class="inline-flex items-center gap-1">
               <kbd class="px-1.5 py-0.5 rounded bg-white/15 border border-white/25 font-data text-[10px]">F1</kbd>
-              <span class="text-white/85">{{ app.t('بحث وباركود', 'Search') }}</span>
+              <span class="text-white/85">{{ app.t('بحث', 'Search') }}</span>
             </span>
-            <span class="inline-flex items-center gap-1.5">
+            <span class="inline-flex items-center gap-1">
               <kbd class="px-1.5 py-0.5 rounded bg-white/15 border border-white/25 font-data text-[10px]">F2</kbd>
-              <span class="text-white/85">{{ app.t('نافذة بحث الأصناف والباركود', 'Product Lookup') }}</span>
+              <span class="text-white/85">{{ app.t('الأصناف', 'Lookup') }}</span>
             </span>
-            <span class="inline-flex items-center gap-1.5">
+            <span class="inline-flex items-center gap-1">
               <kbd class="px-1.5 py-0.5 rounded bg-white/15 border border-white/25 font-data text-[10px]">F4</kbd>
-              <span class="text-white/85">{{ app.t('تعليق السلة', 'Hold') }}</span>
+              <span class="text-white/85">{{ app.t('تعليق', 'Hold') }}</span>
             </span>
-            <span class="inline-flex items-center gap-1.5">
+            <span class="inline-flex items-center gap-1">
+              <kbd class="px-1.5 py-0.5 rounded bg-emerald-500/30 border border-emerald-300/60 font-data text-[10px] text-emerald-200">F6</kbd>
+              <span class="text-emerald-200">{{ app.t('بيع + واتساب', 'WhatsApp') }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <kbd class="px-1.5 py-0.5 rounded bg-sky-500/30 border border-sky-300/60 font-data text-[10px] text-sky-200">F7</kbd>
+              <span class="text-sky-200">{{ app.t('بيع + بريد', 'Email') }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
               <kbd class="px-1.5 py-0.5 rounded bg-white/15 border border-white/25 font-data text-[10px]">F8</kbd>
               <span class="text-white/85">{{ app.t('الخصم', 'Discount') }}</span>
             </span>
-            <span class="inline-flex items-center gap-1.5">
+            <span class="inline-flex items-center gap-1">
               <kbd class="px-1.5 py-0.5 rounded bg-[#00B8FF]/30 border border-[#38E1FF]/60 font-data text-[10px] text-[#7CE8FF]">F9</kbd>
-              <span class="text-[#7CE8FF]">{{ app.t('إتمام البيع', 'Checkout') }}</span>
+              <span class="text-[#7CE8FF]">{{ app.t('بيع + طباعة', 'Print') }}</span>
             </span>
-            <span class="inline-flex items-center gap-1.5">
-              <kbd class="px-1.5 py-0.5 rounded bg-white/15 border border-white/25 font-data text-[10px]">Esc</kbd>
-              <span class="text-white/85">{{ app.t('مسح / إغلاق', 'Clear') }}</span>
+            <span class="inline-flex items-center gap-1">
+              <kbd class="px-1.5 py-0.5 rounded bg-white/20 border border-white/35 font-data text-[10px]">F10</kbd>
+              <span class="text-white">{{ app.t('بدون طباعة', 'No Print') }}</span>
             </span>
           </div>
-          <div class="flex items-center gap-2 text-white/80 font-data">
-            <span class="w-2 h-2 rounded-full bg-[#34D399]"></span>
-            <span>{{ app.t('الوردية نشطة', 'Shift Active') }}</span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="openPosReturnModal()"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#BA1A1A] hover:bg-[#93000A] text-white text-[11px] font-bold transition-colors cursor-pointer"
+            >
+              <lucide-icon name="Undo2" [size]="13" />
+              <span>{{ app.t('مرتجع / استبدال', 'Return') }}</span>
+            </button>
+            <div class="hidden sm:flex items-center gap-1.5 text-white/80 font-data">
+              <span class="w-2 h-2 rounded-full bg-[#34D399]"></span>
+              <span>{{ app.t('نشطة', 'Active') }}</span>
+            </div>
           </div>
         </div>
 
@@ -265,75 +283,231 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                         <span class="text-sm font-extrabold font-data text-[#191B23] dark:text-[#E1E2ED]">{{ fmtMoney(item.unitPrice * item.qty - item.discount) }}</span>
                       </div>
 
-                      <select
-                        [ngModel]="item.dosageNote || ''"
-                        (ngModelChange)="updateDosage(item.productId, $event)"
-                        class="w-full px-2.5 py-1.5 text-[11px] rounded-lg border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F4F6FC] dark:bg-[#0F131D] text-[#424654] dark:text-[#C3C6D7]"
-                      >
-                        <option value="">{{ app.t('بدون تعليمات جرعة مطبوعة', 'No dosage label') }}</option>
-                        @for (d of activeDosages(); track d.id) {
-                          <option [value]="app.lang() === 'ar' ? d.textAr : d.textEn">
-                            [{{ d.shortcut }}] {{ app.lang() === 'ar' ? d.textAr : d.textEn }}
-                          </option>
+                      <!-- Free-text note + clickable dosage suggestions -->
+                      <div class="space-y-1.5">
+                        <div class="relative flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            [ngModel]="item.dosageNote || ''"
+                            (ngModelChange)="updateDosage(item.productId, $event)"
+                            [placeholder]="app.t('اكتب ملاحظة أو جرعة للصنف...', 'Write a note or dosage...')"
+                            class="flex-1 px-2.5 py-1.5 text-[11px] rounded-lg border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#0F131D] text-[#191B23] dark:text-[#E1E2ED] focus:outline-none focus:ring-2 focus:ring-[#0057D9]/25 focus:border-[#0057D9]"
+                          />
+                          <button
+                            type="button"
+                            (click)="toggleDosagePicker(item.productId)"
+                            class="px-2 py-1.5 rounded-lg border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F4F6FC] dark:bg-[#1D2230] hover:border-[#0057D9] text-[#0057D9] dark:text-[#84CFFF] text-[10px] font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
+                            [title]="app.t('اختيار من الاقتراحات', 'Quick suggestions')"
+                          >
+                            <lucide-icon name="Sparkles" [size]="12" />
+                            <span>{{ app.t('اقتراح', 'Quick') }}</span>
+                          </button>
+                        </div>
+                        @if (openDosageFor() === item.productId) {
+                          <div class="flex flex-wrap gap-1 p-2 rounded-lg bg-[#F4F6FC] dark:bg-[#0F131D] border border-[#DFE2F3] dark:border-[#272C3B]">
+                            @for (d of activeDosages(); track d.id) {
+                              <button
+                                type="button"
+                                (click)="applyDosageSuggestion(item.productId, app.lang() === 'ar' ? d.textAr : d.textEn)"
+                                class="px-2 py-1 rounded-md text-[10px] font-semibold bg-white dark:bg-[#1D2230] border border-[#DFE2F3] dark:border-[#323747] hover:border-[#0057D9] hover:text-[#0057D9] transition-colors cursor-pointer"
+                              >
+                                [{{ d.shortcut }}] {{ app.lang() === 'ar' ? d.textAr : d.textEn }}
+                              </button>
+                            }
+                            @if (item.dosageNote) {
+                              <button
+                                type="button"
+                                (click)="applyDosageSuggestion(item.productId, '')"
+                                class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[#BA1A1A]/10 text-[#BA1A1A] hover:bg-[#BA1A1A]/20 cursor-pointer"
+                              >
+                                {{ app.t('مسح الملاحظة', 'Clear') }}
+                              </button>
+                            }
+                          </div>
                         }
-                      </select>
+                      </div>
                     </div>
                   }
                 }
               </div>
 
-              <!-- Checkout Totals & Controls -->
-              <div class="p-4 border-t border-[#DFE2F3] dark:border-[#272C3B] bg-[#F4F6FC]/80 dark:bg-[#0F131D]/80 space-y-3">
-                <div class="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label class="flex items-center justify-between text-[11px] font-bold text-[#737686] mb-1">
-                      <span>{{ app.t('الخصم', 'Discount') }}</span>
-                      <span class="font-data text-[10px]">F8</span>
-                    </label>
-                    <input #discountInput type="number" min="0" step="1" [ngModel]="invoiceDiscount()" (ngModelChange)="invoiceDiscount.set($event)" [class]="inputCls + ' font-data py-1.5 text-xs font-bold'" />
+              <!-- Redesigned Payment & Checkout Controls -->
+              <div class="p-4 border-t border-[#DFE2F3] dark:border-[#272C3B] bg-[#F8FAFF] dark:bg-[#0F131D]/90 space-y-3">
+                <!-- Visual Payment Method Tiles -->
+                <div>
+                  <div class="flex items-center justify-between text-[11px] font-bold text-[#64748B] mb-1.5">
+                    <span>{{ app.t('طريقة الدفع', 'Payment Method') }}</span>
                   </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-[#737686] mb-1">{{ app.t('طريقة الدفع', 'Payment') }}</label>
-                    <select [ngModel]="paymentMethodId()" (ngModelChange)="paymentMethodId.set($event)" [class]="inputCls + ' py-1.5 text-xs font-semibold'">
-                      @for (pm of activePaymentMethods(); track pm.id) {
-                        <option [value]="pm.id">{{ app.lang() === 'ar' ? pm.nameAr : pm.nameEn }}</option>
-                      }
-                    </select>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    @for (pm of activePaymentMethods(); track pm.id) {
+                      <button
+                        type="button"
+                        (click)="paymentMethodId.set(pm.id)"
+                        class="px-2 py-2 rounded-xl border text-[10px] font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer"
+                        [class]="paymentMethodId() === pm.id
+                          ? 'bg-[#0047B3] text-white border-[#0047B3] shadow-sm shadow-[#0047B3]/30'
+                          : 'bg-white dark:bg-[#161B26] border-[#DFE2F3] dark:border-[#272C3B] text-[#424654] dark:text-[#C3C6D7] hover:border-[#0047B3]/60'"
+                      >
+                        <lucide-icon [name]="paymentIcon(pm.type)" [size]="15" />
+                        <span class="truncate max-w-full">{{ app.lang() === 'ar' ? pm.nameAr : pm.nameEn }}</span>
+                      </button>
+                    }
                   </div>
                 </div>
 
+                <!-- Discount (Amount / %) + Cash Paid -->
                 <div class="grid grid-cols-2 gap-2">
-                  <input type="tel" [ngModel]="sendPhone()" (ngModelChange)="sendPhone.set($event)" [placeholder]="app.t('واتساب (' + app.countryProfile().phoneCode + ')', 'WhatsApp')" dir="ltr" [class]="inputCls + ' font-data py-1.5 text-[11px]'" />
-                  <input type="email" [ngModel]="sendEmail()" (ngModelChange)="sendEmail.set($event)" [placeholder]="app.t('البريد (اختياري)', 'Email')" dir="ltr" [class]="inputCls + ' font-data py-1.5 text-[11px]'" />
+                  <div>
+                    <div class="flex items-center justify-between text-[10px] font-bold text-[#64748B] mb-1">
+                      <span>{{ app.t('الخصم', 'Discount') }} (F8)</span>
+                      <div class="inline-flex rounded-md border border-[#DFE2F3] dark:border-[#323747] overflow-hidden bg-white dark:bg-[#161B26]">
+                        <button
+                          type="button"
+                          (click)="discountMode.set('amount')"
+                          class="px-1.5 py-0.5 text-[9px] font-extrabold cursor-pointer"
+                          [class]="discountMode() === 'amount' ? 'bg-[#0047B3] text-white' : 'text-[#64748B]'"
+                        >{{ app.countryProfile().currencyAr }}</button>
+                        <button
+                          type="button"
+                          (click)="discountMode.set('percent')"
+                          class="px-1.5 py-0.5 text-[9px] font-extrabold cursor-pointer"
+                          [class]="discountMode() === 'percent' ? 'bg-[#0047B3] text-white' : 'text-[#64748B]'"
+                        >%</button>
+                      </div>
+                    </div>
+                    <input
+                      #discountInput
+                      type="number"
+                      min="0"
+                      step="1"
+                      [ngModel]="invoiceDiscount()"
+                      (ngModelChange)="invoiceDiscount.set($event)"
+                      [class]="inputCls + ' font-data py-1.5 text-xs font-extrabold'"
+                    />
+                  </div>
+                  <div>
+                    <div class="flex items-center justify-between text-[10px] font-bold text-[#64748B] mb-1">
+                      <span>{{ app.t('المدفوع نقداً', 'Cash Paid') }}</span>
+                      @if (changeDue() > 0) {
+                        <span class="text-[#0F7A43] dark:text-[#6EE7B7] font-data">{{ app.t('الباقي:', 'Chg:') }} {{ fmtMoney(changeDue()) }}</span>
+                      }
+                    </div>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      [ngModel]="cashPaid()"
+                      (ngModelChange)="cashPaid.set($event)"
+                      [placeholder]="totals().grandTotal.toFixed(2)"
+                      [class]="inputCls + ' font-data py-1.5 text-xs font-bold'"
+                    />
+                  </div>
                 </div>
 
-                <div class="rounded-xl bg-white dark:bg-[#161B26] border border-[#DFE2F3] dark:border-[#272C3B] p-3 space-y-1.5 text-xs">
-                  <div class="flex justify-between text-[#424654] dark:text-[#C3C6D7]">
+                <!-- Styled WhatsApp & Email Inputs -->
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="relative">
+                    <span class="absolute inset-y-0 start-2.5 flex items-center text-[#0F7A43] pointer-events-none">
+                      <lucide-icon name="MessageCircle" [size]="13" />
+                    </span>
+                    <input
+                      type="tel"
+                      [ngModel]="sendPhone()"
+                      (ngModelChange)="sendPhone.set($event)"
+                      [placeholder]="app.t('واتساب (' + app.countryProfile().phoneCode + ')', 'WhatsApp')"
+                      dir="ltr"
+                      [class]="inputCls + ' font-data py-1.5 ps-8 text-[11px]'"
+                    />
+                  </div>
+                  <div class="relative">
+                    <span class="absolute inset-y-0 start-2.5 flex items-center text-[#0057D9] pointer-events-none">
+                      <lucide-icon name="Mail" [size]="13" />
+                    </span>
+                    <input
+                      type="email"
+                      [ngModel]="sendEmail()"
+                      (ngModelChange)="sendEmail.set($event)"
+                      [placeholder]="app.t('البريد الإلكتروني', 'Email')"
+                      dir="ltr"
+                      [class]="inputCls + ' font-data py-1.5 ps-8 text-[11px]'"
+                    />
+                  </div>
+                </div>
+
+                <!-- Sleek Totals Summary Card -->
+                <div class="rounded-xl bg-gradient-to-l from-[#061A4D] to-[#0B2D6E] text-white p-3.5 space-y-1.5 text-xs shadow-sm">
+                  <div class="flex justify-between text-white/75">
                     <span>{{ app.t('الإجمالي الفرعي', 'Subtotal') }}</span>
                     <span class="font-data font-semibold">{{ fmtMoney(totals().subtotal) }}</span>
                   </div>
-                  <div class="flex justify-between text-[#424654] dark:text-[#C3C6D7]">
-                    <span>{{ app.t('الخصم', 'Discount') }}</span>
-                    <span class="font-data font-semibold text-[#BA1A1A]">-{{ fmtMoney(totals().discount) }}</span>
-                  </div>
-                  <div class="flex justify-between text-[#424654] dark:text-[#C3C6D7]">
+                  @if (totals().discount > 0) {
+                    <div class="flex justify-between text-[#FCA5A5]">
+                      <span>{{ app.t('الخصم', 'Discount') }}</span>
+                      <span class="font-data font-semibold">-{{ fmtMoney(totals().discount) }}</span>
+                    </div>
+                  }
+                  <div class="flex justify-between text-white/75">
                     <span>{{ app.t('الضريبة المضافة', 'Tax') }}</span>
                     <span class="font-data font-semibold">{{ fmtMoney(totals().taxAmount) }}</span>
                   </div>
-                  <div class="flex justify-between pt-2 border-t border-dashed border-[#CBD5E1] dark:border-[#323747] text-base font-extrabold text-[#191B23] dark:text-[#E1E2ED]">
-                    <span>{{ app.t('الصافي المطلوب', 'Grand Total') }}</span>
-                    <span class="font-data text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(totals().grandTotal) }}</span>
+                  <div class="flex justify-between items-center pt-2 border-t border-white/15">
+                    <span class="text-xs font-bold">{{ app.t('الصافي المطلوب', 'Grand Total') }}</span>
+                    <span class="font-data text-lg font-extrabold text-[#7CE8FF]">{{ fmtMoney(totals().grandTotal) }}</span>
                   </div>
                 </div>
 
-                <div class="flex gap-2">
-                  <button type="button" [disabled]="cart().length === 0" (click)="handleHoldCart()" [class]="btnSecondaryCls + ' px-3.5'" [title]="app.t('تعليق الفاتورة (F4)', 'Hold cart (F4)')">
-                    <lucide-icon name="PauseCircle" [size]="17" />
-                  </button>
-                  <button type="button" [disabled]="cart().length === 0" (click)="handleCheckout()" [class]="btnPrimaryCls + ' flex-1 py-3 text-sm shadow-md shadow-[#0057D9]/25'">
-                    <lucide-icon name="ReceiptText" [size]="17" />
-                    <span>{{ app.t('إتمام البيع (F9)', 'Complete Sale (F9)') }}</span>
-                  </button>
+                <!-- Checkout Action Bar (F9 Print, F10 No-Print, F6 WhatsApp, F7 Email, F4 Hold) -->
+                <div class="space-y-2">
+                  <div class="grid grid-cols-12 gap-1.5">
+                    <button
+                      type="button"
+                      [disabled]="cart().length === 0"
+                      (click)="handleCheckout('print')"
+                      class="col-span-8 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#0047B3] hover:bg-[#00358A] disabled:opacity-45 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-md shadow-[#0047B3]/25 transition-colors cursor-pointer"
+                    >
+                      <lucide-icon name="Printer" [size]="15" />
+                      <span>{{ app.t('إتمام البيع والطباعة (F9)', 'Pay & Print (F9)') }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="cart().length === 0"
+                      (click)="handleCheckout('none')"
+                      class="col-span-4 inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-[#323747] bg-white dark:bg-[#161B26] hover:border-[#0047B3] disabled:opacity-45 disabled:cursor-not-allowed text-[#191B23] dark:text-[#E1E2ED] font-bold text-[11px] transition-colors cursor-pointer"
+                      [title]="app.t('إتمام الدفع بدون طباعة (F10)', 'Complete without printing (F10)')"
+                    >
+                      <lucide-icon name="CheckCircle2" [size]="14" />
+                      <span>F10</span>
+                    </button>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      [disabled]="cart().length === 0"
+                      (click)="handleCheckout('whatsapp')"
+                      class="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-[#0F7A43] hover:bg-[#0B5F34] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[10px] font-bold transition-colors cursor-pointer"
+                    >
+                      <lucide-icon name="MessageCircle" [size]="13" />
+                      <span>{{ app.t('واتساب', 'WA') }} (F6)</span>
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="cart().length === 0"
+                      (click)="handleCheckout('email')"
+                      class="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[10px] font-bold transition-colors cursor-pointer"
+                    >
+                      <lucide-icon name="Mail" [size]="13" />
+                      <span>{{ app.t('بريد', 'Email') }} (F7)</span>
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="cart().length === 0"
+                      (click)="handleHoldCart()"
+                      class="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl border border-[#A14A05]/35 bg-[#FEF3C7]/70 dark:bg-[#A14A05]/20 hover:bg-[#FEF3C7] disabled:opacity-45 disabled:cursor-not-allowed text-[#A14A05] dark:text-[#FCD34D] text-[10px] font-bold transition-colors cursor-pointer"
+                    >
+                      <lucide-icon name="PauseCircle" [size]="13" />
+                      <span>{{ app.t('تعليق', 'Hold') }} (F4)</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -451,6 +625,126 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
         }
       </div>
     </app-modal>
+
+    <!-- POS Invoice-Verified Return / Exchange Modal (with optional PIN) -->
+    <app-modal
+      [open]="posReturnOpen()"
+      (closed)="posReturnOpen.set(false)"
+      [title]="app.t('مرتجع / استبدال مبيعات', 'POS Return / Exchange')"
+      [subtitle]="app.t('اختر الفاتورة الأصلية لتظهر أصنافها فقط ويتم التحقق من الكميات المرتجعة', 'Pick original invoice to return only its verified items')"
+      icon="Undo2"
+      size="lg"
+    >
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-[#424654] dark:text-[#C3C6D7] mb-1">
+            {{ app.t('اختر فاتورة البيع الأصلية', 'Select Original Sale Invoice') }}
+          </label>
+          <app-entity-picker
+            [items]="saleInvoicePickerItems()"
+            [value]="posReturnInvId()"
+            (valueChange)="onSelectPosReturnInvoice($event)"
+            [placeholder]="app.t('ابحث برقم الفاتورة أو اسم العميل...', 'Search invoice # or customer...')"
+            [popupTitle]="app.t('اختيار فاتورة البيع للمرتجع', 'Select Sale Invoice')"
+          />
+        </div>
+
+        @if (selectedPosReturnInvoice(); as rInv) {
+          <div class="rounded-xl bg-[#F4F6FC] dark:bg-[#0F131D] border border-[#DFE2F3] dark:border-[#272C3B] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span><strong>{{ app.t('الفاتورة:', 'Invoice:') }}</strong> <span class="font-data font-bold text-[#0057D9]">{{ rInv.number }}</span></span>
+            <span><strong>{{ app.t('العميل:', 'Customer:') }}</strong> {{ rInv.customerName }}</span>
+            <span><strong>{{ app.t('التاريخ:', 'Date:') }}</strong> <span class="font-data">{{ rInv.date }}</span></span>
+            <span><strong>{{ app.t('الإجمالي:', 'Total:') }}</strong> <span class="font-data font-bold">{{ fmtMoney(rInv.total) }}</span></span>
+          </div>
+
+          <div class="overflow-x-auto border border-[#DFE2F3] dark:border-[#272C3B] rounded-xl">
+            <table class="w-full text-xs">
+              <thead class="bg-[#F6F8FE] dark:bg-[#1B2233]">
+                <tr>
+                  <th class="px-3 py-2 text-start font-bold">{{ app.t('الصنف', 'Product') }}</th>
+                  <th class="px-3 py-2 text-center font-bold">{{ app.t('المباع', 'Sold') }}</th>
+                  <th class="px-3 py-2 text-center font-bold">{{ app.t('مرتجع سابق', 'Returned') }}</th>
+                  <th class="px-3 py-2 text-center font-bold">{{ app.t('المتاح للمرتجع', 'Max Return') }}</th>
+                  <th class="px-3 py-2 text-center font-bold">{{ app.t('كمية الإرجاع', 'Return Qty') }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#EDEDF8] dark:divide-[#272C3B]">
+                @for (row of posReturnRows(); track row.productId) {
+                  <tr>
+                    <td class="px-3 py-2.5 font-semibold">
+                      {{ row.nameAr }}
+                      <div class="text-[10px] font-data text-[#737686]">{{ fmtMoney(row.unitPrice) }}</div>
+                    </td>
+                    <td class="px-3 py-2.5 text-center font-data font-bold">{{ row.soldQty }}</td>
+                    <td class="px-3 py-2.5 text-center font-data text-[#BA1A1A]">{{ row.alreadyReturned }}</td>
+                    <td class="px-3 py-2.5 text-center font-data font-bold text-[#0F7A43]">{{ row.maxReturnable }}</td>
+                    <td class="px-3 py-2.5 text-center">
+                      <input
+                        type="number"
+                        min="0"
+                        [max]="row.maxReturnable"
+                        [disabled]="row.maxReturnable <= 0"
+                        [ngModel]="posReturnQtys()[row.productId] || 0"
+                        (ngModelChange)="setPosReturnQty(row.productId, row.maxReturnable, $event)"
+                        [class]="inputCls + ' w-20 mx-auto text-center font-data py-1 text-xs font-bold'"
+                      />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            <div>
+              <label class="block text-xs font-bold text-[#424654] dark:text-[#C3C6D7] mb-1">{{ app.t('سبب المرتجع', 'Return Reason') }}</label>
+              <input
+                type="text"
+                [ngModel]="posReturnReason()"
+                (ngModelChange)="posReturnReason.set($event)"
+                [placeholder]="app.t('مثال: استبدال أو طلب العميل', 'e.g. Exchange / Customer request')"
+                [class]="inputCls + ' text-xs'"
+              />
+            </div>
+            @if (app.state().storeSettings.requireReturnPin) {
+              <div>
+                <label class="block text-xs font-bold text-[#BA1A1A] mb-1">
+                  {{ app.t('الرقم السري للمشرف (مطلوب) *', 'Supervisor Return PIN *') }}
+                </label>
+                <input
+                  type="password"
+                  [ngModel]="posReturnPin()"
+                  (ngModelChange)="posReturnPin.set($event); posReturnPinErr.set('')"
+                  placeholder="****"
+                  dir="ltr"
+                  [class]="inputCls + ' font-data tracking-widest text-xs'"
+                />
+                @if (posReturnPinErr()) {
+                  <p class="text-[11px] font-semibold text-[#BA1A1A] mt-1">{{ posReturnPinErr() }}</p>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="flex items-center justify-between p-3 rounded-xl bg-[#BA1A1A]/8 border border-[#BA1A1A]/20 text-xs font-bold">
+            <span class="text-[#BA1A1A]">{{ app.t('إجمالي قيمة المرتجع المستردة', 'Total Refund Amount') }}</span>
+            <span class="font-data text-base font-extrabold text-[#BA1A1A]">{{ fmtMoney(posReturnTotal()) }}</span>
+          </div>
+        }
+      </div>
+      <div footer class="flex items-center gap-2">
+        <button type="button" (click)="posReturnOpen.set(false)" [class]="btnSecondaryCls">{{ app.t('إلغاء', 'Cancel') }}</button>
+        <button
+          type="button"
+          [disabled]="posReturnTotal() <= 0"
+          (click)="submitPosReturn()"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#BA1A1A] hover:bg-[#93000A] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+        >
+          <lucide-icon name="Undo2" [size]="15" />
+          <span>{{ app.t('اعتماد المرتجع واسترداد القيمة', 'Confirm Return') }}</span>
+        </button>
+      </div>
+    </app-modal>
   `,
 })
 export class PosComponent {
@@ -468,10 +762,20 @@ export class PosComponent {
   readonly customerId = signal(this.app.state().customers[0]?.id || 'cust-walk');
   readonly paymentMethodId = signal(this.app.state().paymentMethods[0]?.id || 'pm-cash');
   readonly invoiceDiscount = signal('0');
+  readonly discountMode = signal<'amount' | 'percent'>('amount');
+  readonly cashPaid = signal('');
+  readonly openDosageFor = signal<string | null>(null);
   readonly sendPhone = signal('');
   readonly sendEmail = signal('');
   readonly receiptInvoice = signal<SaleInvoice | null>(null);
   readonly heldModalOpen = signal(false);
+
+  readonly posReturnOpen = signal(false);
+  readonly posReturnInvId = signal('');
+  readonly posReturnQtys = signal<Record<string, number>>({});
+  readonly posReturnReason = signal('');
+  readonly posReturnPin = signal('');
+  readonly posReturnPinErr = signal('');
 
   readonly customerPickerItems = computed<PickerItem[]>(() =>
     this.app.state().customers.map((c) => ({
@@ -520,15 +824,25 @@ export class PosComponent {
       e.preventDefault();
       if (this.cart().length > 0) this.handleHoldCart();
       else if (this.app.state().heldCarts.length > 0) this.heldModalOpen.set(true);
+    } else if (e.key === 'F6') {
+      e.preventDefault();
+      if (this.cart().length > 0 && !this.receiptInvoice()) this.handleCheckout('whatsapp');
+    } else if (e.key === 'F7') {
+      e.preventDefault();
+      if (this.cart().length > 0 && !this.receiptInvoice()) this.handleCheckout('email');
     } else if (e.key === 'F8') {
       e.preventDefault();
       this.discountInput()?.nativeElement.focus();
       this.discountInput()?.nativeElement.select();
     } else if (e.key === 'F9' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) {
       e.preventDefault();
-      if (this.cart().length > 0 && !this.receiptInvoice()) this.handleCheckout();
+      if (this.cart().length > 0 && !this.receiptInvoice()) this.handleCheckout('print');
+    } else if (e.key === 'F10') {
+      e.preventDefault();
+      if (this.cart().length > 0 && !this.receiptInvoice()) this.handleCheckout('none');
     } else if (e.key === 'Escape') {
-      if (this.receiptInvoice()) this.receiptInvoice.set(null);
+      if (this.posReturnOpen()) this.posReturnOpen.set(false);
+      else if (this.receiptInvoice()) this.receiptInvoice.set(null);
       else if (this.heldModalOpen()) this.heldModalOpen.set(false);
       else if (this.query()) this.query.set('');
     }
@@ -558,13 +872,62 @@ export class PosComponent {
     const s = this.app.state();
     const items = this.cart();
     const subtotal = items.reduce((sum, it) => sum + it.unitPrice * it.qty - it.discount, 0);
-    const discount = Math.max(0, Math.min(subtotal, parseFloat(this.invoiceDiscount()) || 0));
+    const rawDisc = Math.max(0, parseFloat(this.invoiceDiscount()) || 0);
+    const discount = this.discountMode() === 'percent' ? Math.min(subtotal, (subtotal * Math.min(100, rawDisc)) / 100) : Math.min(subtotal, rawDisc);
     const taxAmount = items.reduce((sum, it) => {
       const p = s.products.find((x) => x.id === it.productId);
       const tx = s.taxTypes.find((x) => x.id === p?.taxId);
       return sum + ((it.unitPrice * it.qty - it.discount) * (tx?.rate || 0)) / 100;
     }, 0);
     return { subtotal, discount, taxAmount, grandTotal: Math.max(0, subtotal - discount + taxAmount) };
+  });
+
+  readonly changeDue = computed(() => {
+    const paid = parseFloat(this.cashPaid());
+    if (!Number.isFinite(paid) || paid <= 0) return 0;
+    return Math.max(0, paid - this.totals().grandTotal);
+  });
+
+  readonly saleInvoicePickerItems = computed<PickerItem[]>(() =>
+    this.app.state().sales.map((inv) => ({
+      id: inv.id,
+      label: inv.number,
+      sublabel: `${inv.customerName} · ${inv.date}`,
+      badge: `${inv.items.length} ${this.app.t('أصناف', 'items')}`,
+      meta: this.fmtMoney(inv.total),
+    }))
+  );
+
+  readonly selectedPosReturnInvoice = computed(() =>
+    this.app.state().sales.find((i) => i.id === this.posReturnInvId()) || null
+  );
+
+  readonly posReturnRows = computed(() => {
+    const inv = this.selectedPosReturnInvoice();
+    if (!inv) return [];
+    const existingReturns = this.app.state().returns.filter((r) => r.kind === 'sale' && r.refInvoiceNumber === inv.number);
+    return inv.items.map((it) => {
+      const alreadyReturned = existingReturns.reduce((sum, r) => {
+        if (r.items?.length) {
+          return sum + r.items.filter((x) => x.productId === it.productId).reduce((a, b) => a + b.qty, 0);
+        }
+        return sum + (r.productId === it.productId ? r.qty : 0);
+      }, 0);
+      const maxReturnable = Math.max(0, it.qty - alreadyReturned);
+      return {
+        productId: it.productId,
+        nameAr: it.nameAr,
+        unitPrice: it.unitPrice,
+        soldQty: it.qty,
+        alreadyReturned,
+        maxReturnable,
+      };
+    });
+  });
+
+  readonly posReturnTotal = computed(() => {
+    const qtys = this.posReturnQtys();
+    return this.posReturnRows().reduce((sum, r) => sum + Math.max(0, qtys[r.productId] || 0) * r.unitPrice, 0);
   });
 
   fmtMoney(v: number): string {
@@ -656,11 +1019,29 @@ export class PosComponent {
     this.cart.update((prev) => prev.map((it) => (it.productId === productId ? { ...it, dosageNote: note } : it)));
   }
 
+  toggleDosagePicker(productId: string): void {
+    this.openDosageFor.update((cur) => (cur === productId ? null : productId));
+  }
+
+  applyDosageSuggestion(productId: string, text: string): void {
+    this.updateDosage(productId, text);
+    this.openDosageFor.set(null);
+  }
+
+  paymentIcon(type?: string): string {
+    const c = (type || '').toLowerCase();
+    if (c === 'card' || c.includes('mada') || c.includes('visa') || c.includes('meza')) return 'CreditCard';
+    if (c === 'wallet' || c.includes('instapay') || c.includes('voda') || c.includes('tabby') || c.includes('tamara')) return 'Smartphone';
+    if (c === 'insurance') return 'ShieldCheck';
+    if (c === 'credit' || c.includes('ins')) return 'Clock';
+    return 'Banknote';
+  }
+
   removeLine(productId: string): void {
     this.cart.update((prev) => prev.filter((it) => it.productId !== productId));
   }
 
-  handleCheckout(): void {
+  handleCheckout(action: 'print' | 'none' | 'whatsapp' | 'email' = 'print'): void {
     if (this.cart().length === 0) return;
     const t = this.totals();
     const inv = this.app.completeSale({
@@ -673,12 +1054,88 @@ export class PosComponent {
       sendEmailOverride: this.sendEmail().trim() || undefined,
     });
     if (inv) {
-      this.receiptInvoice.set(inv);
       this.cart.set([]);
       this.invoiceDiscount.set('0');
+      this.cashPaid.set('');
       this.sendPhone.set('');
       this.sendEmail.set('');
+      if (action === 'print') {
+        this.receiptInvoice.set(inv);
+        this.printService.printThermalReceipt(inv);
+      } else if (action === 'whatsapp') {
+        this.receiptInvoice.set(inv);
+        this.markSent(inv, 'whatsapp');
+        const link = document.createElement('a');
+        link.href = this.buildWhatsappUrl(inv);
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.click();
+      } else if (action === 'email') {
+        this.receiptInvoice.set(inv);
+        this.markSent(inv, 'email');
+        const link = document.createElement('a');
+        link.href = this.buildMailtoUrl(inv);
+        link.click();
+      } else {
+        this.app.notify(this.app.t(`تم إتمام الفاتورة ${inv.number} بدون طباعة`, `Invoice ${inv.number} saved without printing`), 'success');
+      }
     }
+  }
+
+  openPosReturnModal(): void {
+    this.posReturnInvId.set('');
+    this.posReturnQtys.set({});
+    this.posReturnReason.set('');
+    this.posReturnPin.set('');
+    this.posReturnPinErr.set('');
+    this.posReturnOpen.set(true);
+  }
+
+  onSelectPosReturnInvoice(invId: string): void {
+    this.posReturnInvId.set(invId);
+    this.posReturnQtys.set({});
+  }
+
+  setPosReturnQty(productId: string, maxQty: number, raw: number | string): void {
+    const val = Math.max(0, Math.min(maxQty, parseInt(String(raw), 10) || 0));
+    this.posReturnQtys.update((cur) => ({ ...cur, [productId]: val }));
+  }
+
+  submitPosReturn(): void {
+    const inv = this.selectedPosReturnInvoice();
+    if (!inv) return;
+    const settings = this.app.state().storeSettings;
+    if (settings.requireReturnPin) {
+      const expected = (settings.returnPin || '1234').trim();
+      if (this.posReturnPin().trim() !== expected) {
+        this.posReturnPinErr.set(this.app.t('الرقم السري غير صحيح', 'Incorrect PIN code'));
+        return;
+      }
+    }
+    const qtys = this.posReturnQtys();
+    const items = this.posReturnRows()
+      .filter((r) => (qtys[r.productId] || 0) > 0 && (qtys[r.productId] || 0) <= r.maxReturnable)
+      .map((r) => ({
+        productId: r.productId,
+        nameAr: r.nameAr,
+        qty: qtys[r.productId] || 0,
+        unitPrice: r.unitPrice,
+      }));
+    if (items.length === 0) {
+      this.app.notify(this.app.t('حدد كمية واحدة على الأقل للإرجاع', 'Enter return qty for at least one item'), 'warning');
+      return;
+    }
+    this.app.recordMultiReturn({
+      kind: 'sale',
+      refInvoiceNumber: inv.number,
+      partyName: inv.customerName,
+      items,
+      discount: 0,
+      taxRate: 0,
+      taxAmount: 0,
+      reason: this.posReturnReason().trim() || this.app.t('مرتجع من نقطة البيع', 'Returned from POS'),
+    });
+    this.posReturnOpen.set(false);
   }
 
   private renderTemplate(tpl: string, inv: SaleInvoice): string {

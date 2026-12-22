@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { AppStateService } from './app-state.service';
 import { SaleInvoice, ShiftSession } from '../models/pharmacy.models';
 import { ARTECH_LOGO_URL, formatFullDate, formatMoney, nowTimeHHMM } from '../../shared/utils/format';
+import { buildRealBarcodeSvg, buildZatcaTlvBase64 } from '../../shared/utils/barcode';
 
 export interface ReportPrintKpi {
   label: string;
@@ -174,8 +175,15 @@ export class PrintService {
     const cp = this.app.countryProfile();
     const logoUrl = this.getAbsoluteLogoUrl();
     const money = (v: number) => formatMoney(v, lang);
-    const qrPayload = `${st.storeNameEn}|${st.taxNumber}|${inv.number}|${inv.date} ${inv.time}|${inv.total.toFixed(2)}|${inv.taxAmount.toFixed(2)}`;
-    const qrSvg = this.buildDeterministicQrSvg(qrPayload, 96);
+    const barcodeSvg = buildRealBarcodeSvg(inv.number, 38, true);
+    const tlvBase64 = buildZatcaTlvBase64(
+      st.storeNameEn || st.storeNameAr,
+      st.taxNumber || '000000000000000',
+      `${inv.date}T${inv.time || '00:00'}:00Z`,
+      inv.total.toFixed(2),
+      inv.taxAmount.toFixed(2)
+    );
+    const qrSvg = this.buildDeterministicQrSvg(tlvBase64 || inv.number, 88);
 
     const itemsHtml = inv.items
       .map(
@@ -303,6 +311,8 @@ export class PrintService {
   <div class="pay-line">${isAr ? 'طريقة الدفع:' : 'Paid via:'} ${escHtml(inv.paymentMethodName)} · ${escHtml(inv.status === 'paid' ? (isAr ? 'مدفوعة' : 'Paid') : inv.status === 'credit' ? (isAr ? 'آجل' : 'Credit') : (isAr ? 'مرتجع' : 'Returned'))}</div>
 
   <div class="qr-wrap">
+    <div style="width:100%;max-width:220px;margin:0 auto">${barcodeSvg}</div>
+    <div class="muted" style="font-size:8px;margin-bottom:4px">${isAr ? 'باركود قياسي حقيقي للفاتورة (Code 128)' : 'Scannable Invoice Barcode (Code 128)'}</div>
     ${qrSvg}
     <div class="muted" style="font-size:8px">${isAr ? 'رمز التحقق الضريبي الإلكتروني' : 'E-Invoice Verification QR'}</div>
   </div>
@@ -325,7 +335,11 @@ export class PrintService {
     const cp = this.app.countryProfile();
     const logoUrl = this.getAbsoluteLogoUrl();
     const money = (v: number) => formatMoney(v, lang);
-    const qrSvg = this.buildDeterministicQrSvg(`${st.storeNameEn}|${st.taxNumber}|${inv.number}|${inv.total}`, 88);
+    const barcodeSvg = buildRealBarcodeSvg(inv.number, 42, true);
+    const qrSvg = this.buildDeterministicQrSvg(
+      buildZatcaTlvBase64(st.storeNameEn || st.storeNameAr, st.taxNumber || '', `${inv.date}T${inv.time || '00:00'}:00Z`, inv.total.toFixed(2), inv.taxAmount.toFixed(2)) || inv.number,
+      84
+    );
 
     const rowsHtml = inv.items
       .map(
@@ -452,13 +466,16 @@ export class PrintService {
   </table>
 
   <div class="summary-row">
-    <div class="qr-card">
-      ${qrSvg}
-      <div>
-        <div style="font-weight:800;font-size:11px">${isAr ? 'رمز التحقق الإلكتروني' : 'E-Invoice QR Code'}</div>
-        <div style="font-size:10px;color:#475569;margin-top:2px">${escHtml(isAr ? cp.authorityNameAr : cp.authorityNameEn)}</div>
-        <div class="mono" style="font-size:9.5px;color:#64748B;margin-top:4px">${escHtml(inv.number)}</div>
+    <div class="qr-card" style="flex-direction:column;align-items:flex-start;gap:10px">
+      <div style="display:flex;align-items:center;gap:12px">
+        ${qrSvg}
+        <div>
+          <div style="font-weight:800;font-size:11px">${isAr ? 'رمز التحقق الإلكتروني' : 'E-Invoice QR Code'}</div>
+          <div style="font-size:10px;color:#475569;margin-top:2px">${escHtml(isAr ? cp.authorityNameAr : cp.authorityNameEn)}</div>
+          <div class="mono" style="font-size:9.5px;color:#64748B;margin-top:4px">${escHtml(inv.number)}</div>
+        </div>
       </div>
+      <div style="width:230px;background:#fff;padding:6px 8px;border:1px solid #CBD5E1;border-radius:6px">${barcodeSvg}</div>
     </div>
     <div class="totals-card">
       <div class="line"><span>${isAr ? 'المجموع الفرعي' : 'Subtotal'}</span><span class="mono">${escHtml(money(inv.subtotal))}</span></div>
@@ -694,23 +711,139 @@ export class PrintService {
   }
 
   /**
-   * Opens print-to-PDF dialog with a clean filename set as document title for crisp Arabic-RTL vector PDF saving.
+   * Renders branded HTML directly into a crisp downloadable .pdf file using html2canvas-pro + jsPDF.
    */
-  downloadReportAsPdf(opts: ReportPrintOptions): void {
-    const prevTitle = document.title;
+  async downloadReportAsPdf(opts: ReportPrintOptions): Promise<void> {
+    const lang = this.app.lang();
+    const isAr = lang === 'ar';
+    const st = this.app.state().storeSettings;
+    const logoUrl = this.getAbsoluteLogoUrl();
+    const now = new Date();
+    const printedAt = `${formatFullDate(now, lang)} · ${nowTimeHHMM()}`;
+    const orientation = opts.orientation || (opts.headers.length >= 7 ? 'landscape' : 'portrait');
     const cleanTitle = opts.title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'ARTech-Report';
-    document.title = cleanTitle;
-    this.printReport({ ...opts, title: cleanTitle });
-    this.app.notify(
-      this.app.t(
-        'اختر «حفظ بتنسيق PDF» من نافذة الطباعة لتنزيل التقرير بدقة عالية',
-        'Select "Save as PDF" in the print dialog for crisp vector PDF download'
-      ),
-      'info'
-    );
-    setTimeout(() => {
-      document.title = prevTitle;
-    }, 2500);
+
+    const kpisHtml =
+      opts.kpis && opts.kpis.length > 0
+        ? `<div style="display:grid;grid-template-columns:repeat(${Math.min(opts.kpis.length, 4)},1fr);gap:10px;margin-bottom:16px">${opts.kpis
+            .map(
+              (k) =>
+                `<div style="border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;background:#F8FAFC"><div style="font-size:11px;color:#475569;font-weight:700">${escHtml(k.label)}</div><div style="font-size:15px;font-weight:800;color:#061A4D;margin-top:3px;font-family:'IBM Plex Mono',monospace">${escHtml(k.value)}</div></div>`
+            )
+            .join('')}</div>`
+        : '';
+
+    const theadHtml = opts.headers
+      .map(
+        (h) =>
+          `<th style="background:#061A4D;color:#FFFFFF;font-size:11px;font-weight:700;padding:9px 10px;text-align:${isAr ? 'right' : 'left'};border:1px solid #061A4D">${escHtml(h)}</th>`
+      )
+      .join('');
+
+    const tbodyHtml =
+      opts.rows.length > 0
+        ? opts.rows
+            .map(
+              (row, rIdx) =>
+                `<tr style="background:${rIdx % 2 === 1 ? '#F8FAFC' : '#FFFFFF'}">${row
+                  .map(
+                    (cell) =>
+                      `<td style="padding:8px 10px;border:1px solid #E2E8F0;font-size:11px;color:#0F172A;vertical-align:middle">${escHtml(cell)}</td>`
+                  )
+                  .join('')}</tr>`
+            )
+            .join('')
+        : `<tr><td colspan="${Math.max(opts.headers.length, 1)}" style="text-align:center;padding:24px;color:#64748B">${isAr ? 'لا توجد بيانات متاحة' : 'No data available'}</td></tr>`;
+
+    const tfootHtml =
+      opts.totalsRow && opts.totalsRow.length > 0
+        ? `<tfoot><tr>${opts.totalsRow
+            .map((c) => `<td style="background:#EFF6FF;font-weight:800;padding:9px 10px;border:1px solid #BFDBFE;color:#061A4D;font-size:11px">${escHtml(c)}</td>`)
+            .join('')}</tr></tfoot>`
+        : '';
+
+    const host = document.createElement('div');
+    host.dir = isAr ? 'rtl' : 'ltr';
+    host.style.position = 'fixed';
+    host.style.left = '-9999px';
+    host.style.top = '0';
+    host.style.width = orientation === 'landscape' ? '1120px' : '794px';
+    host.style.padding = '32px';
+    host.style.background = '#FFFFFF';
+    host.style.color = '#0F172A';
+    host.style.fontFamily = '"Cairo", system-ui, -apple-system, sans-serif';
+    host.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0057D9;padding-bottom:14px;margin-bottom:18px;gap:16px">
+        <div style="display:flex;align-items:center;gap:14px">
+          <img src="${escHtml(logoUrl)}" crossorigin="anonymous" style="height:48px;width:auto;object-fit:contain" />
+          <div>
+            <h1 style="margin:0;font-size:20px;font-weight:800;color:#061A4D">${escHtml(cleanTitle)}</h1>
+            ${opts.subtitle ? `<p style="margin:3px 0 0;font-size:12px;color:#475569">${escHtml(opts.subtitle)}</p>` : ''}
+          </div>
+        </div>
+        <div style="text-align:${isAr ? 'left' : 'right'};font-size:11px;color:#475569;line-height:1.7">
+          <div><strong style="color:#0F172A">${escHtml(isAr ? st.storeNameAr : st.storeNameEn)}</strong> · ${escHtml(st.branchName)}</div>
+          <div>${isAr ? 'تاريخ الإصدار:' : 'Issued:'} ${escHtml(printedAt)}</div>
+          <div>${isAr ? 'المستخدم:' : 'User:'} ${escHtml(this.app.currentUser()?.name || '—')} · ${opts.rows.length} ${isAr ? 'سجل' : 'rows'}</div>
+        </div>
+      </div>
+      ${kpisHtml}
+      <table style="width:100%;border-collapse:collapse"><thead><tr>${theadHtml}</tr></thead><tbody>${tbodyHtml}</tbody>${tfootHtml}</table>
+      <div style="margin-top:20px;padding-top:10px;border-top:1px solid #CBD5E1;display:flex;justify-content:space-between;font-size:10px;color:#64748B">
+        <span>${escHtml(isAr ? st.storeNameAr : st.storeNameEn)} — ARTech</span>
+        <span>${isAr ? 'تم التصدير مباشرة بصيغة PDF' : 'Direct PDF Export'}</span>
+      </div>
+    `;
+    document.body.appendChild(host);
+
+    try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas-pro'),
+        import('jspdf'),
+      ]);
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+      const canvas = await html2canvas(host, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#FFFFFF',
+      });
+      const pdf = new jsPDF({
+        orientation,
+        unit: 'mm',
+        format: 'a4',
+      });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const margin = 8;
+      const printableW = pageW - margin * 2;
+      const printableH = pageH - margin * 2;
+      const imgH = (canvas.height * printableW) / canvas.width;
+      const imgData = canvas.toDataURL('image/png');
+
+      let heightLeft = imgH;
+      let position = margin;
+      pdf.addImage(imgData, 'PNG', margin, position, printableW, imgH);
+      heightLeft -= printableH;
+
+      while (heightLeft > 0) {
+        position = margin - (imgH - heightLeft);
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', margin, position, printableW, imgH);
+        heightLeft -= printableH;
+      }
+
+      pdf.save(`${cleanTitle}.pdf`);
+      this.app.notify(
+        this.app.t('تم تنزيل ملف PDF بنجاح', 'PDF downloaded successfully'),
+        'success'
+      );
+    } catch {
+      this.printReport({ ...opts, title: cleanTitle });
+    } finally {
+      host.remove();
+    }
   }
 
   /**
@@ -776,21 +909,7 @@ export class PrintService {
     const st = this.app.state().storeSettings;
     const money = (v: number) => formatMoney(v, lang);
 
-    const barsSvg = (code: string) => {
-      const bars: string[] = [];
-      let x = 2;
-      for (let i = 0; i < code.length; i++) {
-        const digit = parseInt(code[i], 10) || (code.charCodeAt(i) % 10);
-        const w1 = (digit % 3) + 1;
-        const g1 = ((digit + 1) % 2) + 1;
-        const w2 = ((digit + 2) % 2) + 1;
-        bars.push(`<rect x="${x}" y="0" width="${w1}" height="28" fill="#0F172A"/>`);
-        x += w1 + g1;
-        bars.push(`<rect x="${x}" y="0" width="${w2}" height="28" fill="#0F172A"/>`);
-        x += w2 + 1.5;
-      }
-      return `<svg viewBox="0 0 ${Math.max(x + 2, 40)} 28" style="width:100%;height:30px;display:block">${bars.join('')}</svg>`;
-    };
+    const barsSvg = (code: string) => buildRealBarcodeSvg(code, 34, false);
 
     const labelsHtml = items
       .map(

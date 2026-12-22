@@ -6,6 +6,7 @@ import { AppStateService } from '../../core/services/app-state.service';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
@@ -32,7 +33,7 @@ import {
   selector: 'app-suppliers',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, SearchLookupButtonComponent, StatusLabelComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, PaginationComponent, SearchLookupButtonComponent, StatusLabelComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -62,7 +63,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('بحث باسم الشركة أو المندوب أو الهاتف...', 'Search company, contact, or phone...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -70,7 +71,7 @@ import {
               <app-search-lookup-button
                 [items]="supplierLookupItems()"
                 [title]="app.t('دليل البحث في الموردين', 'Browse Suppliers')"
-                (picked)="search.set($event.label)"
+                (picked)="search.set($event.label); page.set(1)"
               />
             </div>
           </div>
@@ -101,7 +102,7 @@ import {
                   </td>
                 </tr>
               } @else {
-                @for (s of filtered(); track s.id) {
+                @for (s of pagedSuppliers(); track s.id) {
                   <tr class="odd:bg-transparent even:bg-[#F8FAFD] dark:even:bg-[#191E2B]/40 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls">
                       <div class="font-bold text-[#191B23] dark:text-[#E1E2ED] whitespace-nowrap">{{ s.name }}</div>
@@ -118,9 +119,18 @@ import {
                       <app-status-label [tone]="s.balanceDue > 0 ? 'warning' : 'success'" [label]="s.balanceDue > 0 ? app.t('مستحق', 'Due') : app.t('خالص', 'Settled')" />
                     </td>
                     <td [class]="tableTdCls">
-                      <div class="flex items-center gap-1.5 whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1.5 whitespace-nowrap">
                         <button type="button" (click)="previewTarget.set(s)" [class]="iconBtnViewCls" [title]="app.t('معاينة حساب المورد', 'Preview')">
                           <lucide-icon name="Eye" [size]="15" />
+                        </button>
+                        <button
+                          type="button"
+                          [disabled]="s.balanceDue <= 0"
+                          (click)="s.balanceDue > 0 && openPay(s.id, s.name, s.balanceDue)"
+                          [class]="s.balanceDue > 0 ? iconBtnSuccessCls : 'w-8 h-8 rounded-lg inline-flex items-center justify-center border border-[#E2E8F0] dark:border-[#272C3B] text-[#CBD5E1] dark:text-[#475569] opacity-55 cursor-not-allowed'"
+                          [title]="s.balanceDue > 0 ? app.t('سداد دفعة', 'Pay Balance') : app.t('خالص الحساب — لا توجد مستحقات', 'Settled')"
+                        >
+                          <lucide-icon name="CreditCard" [size]="15" />
                         </button>
                         <button type="button" (click)="openEdit(s)" [class]="iconBtnEditCls" [title]="app.t('تعديل', 'Edit')">
                           <lucide-icon name="Edit3" [size]="15" />
@@ -128,11 +138,6 @@ import {
                         <button type="button" (click)="confirmDelete.set(s)" [class]="iconBtnDangerCls" [title]="app.t('حذف', 'Delete')">
                           <lucide-icon name="Trash2" [size]="15" />
                         </button>
-                        @if (s.balanceDue > 0) {
-                          <button type="button" (click)="openPay(s.id, s.name, s.balanceDue)" [class]="iconBtnSuccessCls" [title]="app.t('سداد دفعة', 'Pay Balance')">
-                            <lucide-icon name="CreditCard" [size]="15" />
-                          </button>
-                        }
                       </div>
                     </td>
                   </tr>
@@ -141,6 +146,13 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="filtered().length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event); page.set(1)"
+        />
       </div>
 
       <!-- Preview Supplier Modal -->
@@ -252,6 +264,8 @@ export class SuppliersComponent {
   readonly phone = signal('');
   readonly email = signal('');
   readonly city = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly payAmt = signal('');
   readonly submitted = signal(false);
 
@@ -288,6 +302,11 @@ export class SuppliersComponent {
     return this.app.state().suppliers.filter(
       (s) => !q || s.name.toLowerCase().includes(q) || s.contactPerson.toLowerCase().includes(q) || s.phone.includes(q)
     );
+  });
+
+  readonly pagedSuppliers = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   supplierPurchases(supplierId: string) {

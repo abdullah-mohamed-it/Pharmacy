@@ -9,6 +9,8 @@ import { ExportButtonComponent } from '../../shared/components/export-button.com
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
+import { DatePickerComponent } from '../../shared/components/date-picker.component';
 import { PrintButtonComponent } from '../../shared/components/print-button.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
@@ -31,7 +33,7 @@ import {
   selector: 'app-sales',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, ExportButtonComponent, KpiCardComponent, ModalComponent, PageHeaderComponent, PrintButtonComponent, SearchLookupButtonComponent, StatusLabelComponent],
+  imports: [FormsModule, LucideAngularModule, ExportButtonComponent, KpiCardComponent, ModalComponent, PageHeaderComponent, PaginationComponent, DatePickerComponent, PrintButtonComponent, SearchLookupButtonComponent, StatusLabelComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -69,7 +71,7 @@ import {
           <input
             type="text"
             [ngModel]="search()"
-            (ngModelChange)="search.set($event)"
+            (ngModelChange)="search.set($event); page.set(1)"
             [placeholder]="app.t('بحث برقم الفاتورة أو اسم العميل أو الكاشير...', 'Search invoice #, customer, cashier...')"
             [class]="inputIconCls + ' pe-11'"
           />
@@ -77,12 +79,12 @@ import {
             <app-search-lookup-button
               [items]="salesLookupItems()"
               [title]="app.t('دليل البحث في فواتير المبيعات', 'Browse Sales Invoices')"
-              (picked)="search.set($event.label)"
+              (picked)="search.set($event.label); page.set(1)"
             />
           </div>
         </div>
         <div class="sm:col-span-3">
-          <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" [class]="inputCls">
+          <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); page.set(1)" [class]="inputCls">
             <option value="all">{{ app.t('جميع الحالات', 'All Statuses') }}</option>
             <option value="paid">{{ app.t('مدفوعة', 'Paid') }}</option>
             <option value="credit">{{ app.t('آجل', 'Credit') }}</option>
@@ -90,7 +92,11 @@ import {
           </select>
         </div>
         <div class="sm:col-span-3">
-          <input type="date" [ngModel]="dateFilter()" (ngModelChange)="dateFilter.set($event)" [class]="inputCls + ' font-data'" />
+          <app-date-picker
+            [value]="dateFilter()"
+            (valueChange)="dateFilter.set($event); page.set(1)"
+            [placeholder]="app.t('تصفية بالتاريخ...', 'Filter by date...')"
+          />
         </div>
       </div>
 
@@ -118,7 +124,7 @@ import {
                   </td>
                 </tr>
               } @else {
-                @for (inv of filtered(); track inv.id) {
+                @for (inv of pagedSales(); track inv.id) {
                   <tr class="odd:bg-transparent even:bg-[#F8FAFD] dark:even:bg-[#191E2B]/40 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-data font-extrabold text-[#0057D9] dark:text-[#84CFFF] whitespace-nowrap'">{{ inv.number }}</td>
                     <td [class]="tableTdCls + ' font-bold whitespace-nowrap'">{{ inv.customerName }}</td>
@@ -157,6 +163,13 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="filtered().length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event); page.set(1)"
+        />
       </div>
 
       <!-- Invoice Preview Modal -->
@@ -258,6 +271,8 @@ export class SalesComponent {
   readonly app = inject(AppStateService);
   private readonly printService = inject(PrintService);
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly statusFilter = signal('all');
   readonly dateFilter = signal('');
   readonly selected = signal<SaleInvoice | null>(null);
@@ -285,6 +300,11 @@ export class SalesComponent {
       if (!q) return true;
       return inv.number.toLowerCase().includes(q) || inv.customerName.toLowerCase().includes(q) || inv.cashierName.toLowerCase().includes(q);
     });
+  });
+
+  readonly pagedSales = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   readonly totalSales = computed(() => this.filtered().reduce((s, i) => s + i.total, 0));

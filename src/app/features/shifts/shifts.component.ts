@@ -11,6 +11,7 @@ import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
 import {
   btnDangerCls,
@@ -30,7 +31,7 @@ import {
   selector: 'app-shifts',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, BrandLogoComponent, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent],
+  imports: [FormsModule, LucideAngularModule, BrandLogoComponent, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent, PaginationComponent],
   template: `
     <div class="space-y-6">
       <app-page-header
@@ -249,7 +250,7 @@ import {
                       <button type="button" (click)="printShift(s)" [class]="iconBtnCls" [title]="app.t('طباعة تقرير Z', 'Print Z-Report')">
                         <lucide-icon name="Printer" [size]="15" />
                       </button>
-                      <button type="button" (click)="confirmClose.set(s)" [class]="btnDangerCls + ' px-3 py-1.5 text-xs'">
+                      <button type="button" (click)="openCloseModal(s)" [class]="btnDangerCls + ' px-3 py-1.5 text-xs'">
                         <lucide-icon name="Lock" [size]="14" />
                         <span>{{ app.t('إغلاق', 'Close') }}</span>
                       </button>
@@ -295,7 +296,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('بحث باسم الموظف أو التاريخ...', 'Search user or date...')"
               [class]="inputIconCls + ' py-2 pe-11 text-xs'"
             />
@@ -328,7 +329,7 @@ import {
                   <td colspan="8" class="py-10 text-center text-xs text-[#737686]">{{ app.t('لا توجد ورديات مغلقة مطابقة للبحث', 'No closed shifts found') }}</td>
                 </tr>
               } @else {
-                @for (s of filteredClosed(); track s.id) {
+                @for (s of pagedClosed(); track s.id) {
                   <tr class="odd:bg-transparent even:bg-[#F8FAFD] dark:even:bg-[#191E2B]/40 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls">
                       <div class="font-bold text-sm">{{ s.userName }}</div>
@@ -339,7 +340,7 @@ import {
                     <td [class]="tableTdCls + ' font-data'">{{ fmtMoney(s.openingCash) }}</td>
                     <td [class]="tableTdCls + ' font-data font-bold'">{{ s.invoicesCount }}</td>
                     <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#84CFFF]'">{{ fmtMoney(s.totalSales) }}</td>
-                    <td [class]="tableTdCls + ' font-data font-bold text-[#0F7A43] dark:text-[#6EE7B7]'">{{ fmtMoney(s.openingCash + s.cashCollected) }}</td>
+                    <td [class]="tableTdCls + ' font-data font-bold text-[#0F7A43] dark:text-[#6EE7B7]'">{{ fmtMoney(s.expectedCash ?? (s.openingCash + s.cashCollected)) }}</td>
                     <td [class]="tableTdCls">
                       <div class="flex items-center gap-1.5">
                         <button type="button" (click)="zReportShift.set(s)" [class]="iconBtnViewCls" [title]="app.t('معاينة التفاصيل', 'Preview')">
@@ -356,35 +357,124 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="filteredClosed().length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event); page.set(1)"
+        />
       </div>
 
-      <!-- Confirm Close Shift Modal -->
+      <!-- Executive Close Shift & Reconciliation Modal -->
       <app-modal
         [open]="!!confirmClose()"
         (closed)="confirmClose.set(null)"
-        [title]="app.t('تأكيد إغلاق الوردية', 'Confirm Close Shift')"
-        [subtitle]="confirmClose()?.userName || ''"
-        size="sm"
+        [title]="app.t('تسوية وإغلاق الوردية (تقرير Z)', 'Shift Reconciliation & Close')"
+        [subtitle]="confirmClose() ? confirmClose()!.userName + ' · ' + confirmClose()!.openedAt : ''"
+        icon="Lock"
+        size="md"
       >
         @if (confirmClose(); as cc) {
-          <div class="space-y-2.5 text-sm">
-            <div class="flex justify-between py-2 border-b border-[#EDEDF8] dark:border-[#272C3B]">
-              <span class="text-[#737686]">{{ app.t('العهدة الافتتاحية', 'Opening Cash') }}</span>
-              <span class="font-data font-bold">{{ fmtMoney(cc.openingCash) }}</span>
+          <div class="space-y-4">
+            <div class="rounded-xl bg-gradient-to-l from-[#061A4D] to-[#0047B3] text-white p-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <div class="text-white/70">{{ app.t('الكاشير', 'Cashier') }}</div>
+                <div class="font-bold text-sm mt-0.5">{{ cc.userName }}</div>
+              </div>
+              <div>
+                <div class="text-white/70">{{ app.t('عدد الفواتير', 'Invoices') }}</div>
+                <div class="font-data font-extrabold text-sm mt-0.5">{{ cc.invoicesCount }}</div>
+              </div>
+              <div>
+                <div class="text-white/70">{{ app.t('إجمالي المبيعات', 'Total Sales') }}</div>
+                <div class="font-data font-extrabold text-sm mt-0.5 text-[#7CE8FF]">{{ fmtMoney(cc.totalSales) }}</div>
+              </div>
             </div>
-            <div class="flex justify-between py-2 border-b border-[#EDEDF8] dark:border-[#272C3B]">
-              <span class="text-[#737686]">{{ app.t('المبيعات النقدية المحصلة', 'Cash Collected') }}</span>
-              <span class="font-data font-bold text-[#0F7A43] dark:text-[#6EE7B7]">{{ fmtMoney(cc.cashCollected) }}</span>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F8FAFF] dark:bg-[#0F131D] p-3">
+                <div class="text-[#737686]">{{ app.t('العهدة الافتتاحية', 'Opening Cash') }}</div>
+                <div class="font-data font-extrabold text-sm mt-1">{{ fmtMoney(cc.openingCash) }}</div>
+              </div>
+              <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F8FAFF] dark:bg-[#0F131D] p-3">
+                <div class="text-[#737686]">{{ app.t('المبيعات النقدية', 'Cash Collected') }}</div>
+                <div class="font-data font-extrabold text-sm mt-1 text-[#0F7A43] dark:text-[#6EE7B7]">{{ fmtMoney(cc.cashCollected) }}</div>
+              </div>
+              <div class="rounded-xl border border-[#0057D9]/25 bg-[#0057D9]/8 dark:bg-[#0057D9]/15 p-3">
+                <div class="text-[#0057D9] dark:text-[#84CFFF] font-semibold">{{ app.t('غير النقدي (بطاقات / محفظة)', 'Non-Cash Sales') }}</div>
+                <div class="font-data font-extrabold text-sm mt-1 text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(Math.max(0, cc.totalSales - cc.cashCollected)) }}</div>
+              </div>
             </div>
-            <div class="flex justify-between py-2.5 rounded-xl bg-[#0057D9]/8 dark:bg-[#0057D9]/20 px-3 text-base font-extrabold">
-              <span>{{ app.t('النقدي المتوقع بالدرج', 'Expected Cash') }}</span>
-              <span class="font-data text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(cc.openingCash + cc.cashCollected) }}</span>
+
+            <div class="rounded-xl bg-[#F4F6FC] dark:bg-[#0F131D] border border-[#DFE2F3] dark:border-[#272C3B] p-4 space-y-3">
+              <div class="flex items-center justify-between text-sm font-bold">
+                <span class="text-[#424654] dark:text-[#C3C6D7]">{{ app.t('النقدي المتوقع بالدرج (العهدة + النقدي)', 'Expected Drawer Cash') }}</span>
+                <span class="font-data text-base font-extrabold text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(cc.openingCash + cc.cashCollected) }}</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end pt-2 border-t border-[#DFE2F3] dark:border-[#272C3B]">
+                <div>
+                  <label class="block text-xs font-bold text-[#191B23] dark:text-[#E1E2ED] mb-1">
+                    {{ app.t('النقدي الفعلي بعد الجرد', 'Actual Counted Cash') }}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    [ngModel]="actualCashInput()"
+                    (ngModelChange)="actualCashInput.set($event)"
+                    [class]="inputCls + ' font-data text-base font-extrabold py-2.5'"
+                  />
+                </div>
+                <div
+                  class="rounded-xl p-3 border text-xs flex items-center justify-between"
+                  [class]="closeVariance() === 0
+                    ? 'bg-[#0F7A43]/10 border-[#0F7A43]/30 text-[#0F7A43] dark:text-[#6EE7B7]'
+                    : closeVariance() > 0
+                      ? 'bg-[#0057D9]/10 border-[#0057D9]/30 text-[#0057D9] dark:text-[#84CFFF]'
+                      : 'bg-[#BA1A1A]/10 border-[#BA1A1A]/30 text-[#BA1A1A] dark:text-[#FFB4AB]'"
+                >
+                  <span class="font-bold">
+                    {{
+                      closeVariance() === 0
+                        ? app.t('الدرج مطابق تماماً', 'Balanced')
+                        : closeVariance() > 0
+                          ? app.t('زيادة في الدرج', 'Cash Surplus')
+                          : app.t('عجز في الدرج', 'Cash Shortage')
+                    }}
+                  </span>
+                  <span class="font-data font-extrabold text-sm">
+                    {{ closeVariance() > 0 ? '+' : '' }}{{ fmtMoney(closeVariance()) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-[#424654] dark:text-[#C3C6D7] mb-1">
+                {{ app.t('ملاحظات الإغلاق (اختياري)', 'Closing Notes (Optional)') }}
+              </label>
+              <textarea
+                rows="2"
+                [ngModel]="closeNotes()"
+                (ngModelChange)="closeNotes.set($event)"
+                [placeholder]="app.t('أي ملاحظات على العهدة أو العجز / الزيادة...', 'Notes on cash count or variance...')"
+                [class]="inputCls + ' text-xs'"
+              ></textarea>
             </div>
           </div>
         }
-        <div footer class="flex items-center gap-2">
+        <div footer class="flex items-center gap-2 flex-wrap">
           <button type="button" (click)="confirmClose.set(null)" [class]="btnSecondaryCls">{{ app.t('إلغاء', 'Cancel') }}</button>
-          <button type="button" (click)="executeCloseShift()" [class]="btnDangerCls">{{ app.t('تأكيد الإغلاق وإصدار التقرير', 'Close & Show Z-Report') }}</button>
+          <button type="button" (click)="executeCloseShift(false)" [class]="btnSecondaryCls + ' border-[#BA1A1A]/35 text-[#BA1A1A]'">
+            <lucide-icon name="Lock" [size]="15" />
+            <span>{{ app.t('إغلاق فقط', 'Close Only') }}</span>
+          </button>
+          <button type="button" (click)="executeCloseShift(true)" [class]="btnDangerCls">
+            <lucide-icon name="Printer" [size]="15" />
+            <span>{{ app.t('إغلاق وطباعة تقرير Z', 'Close & Print Z-Report') }}</span>
+          </button>
         </div>
       </app-modal>
 
@@ -416,8 +506,18 @@ import {
               <div class="flex justify-between"><span>{{ app.t('النقدي المحصل', 'Cash Collected') }}</span><span class="font-data">{{ fmtMoney(zr.cashCollected) }}</span></div>
               <div class="flex justify-between pt-2.5 border-t border-dashed border-[#C3C6D7] dark:border-[#323747] text-sm font-extrabold">
                 <span>{{ app.t('إجمالي الدرج المتوقع', 'Expected Drawer') }}</span>
-                <span class="font-data text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(zr.openingCash + zr.cashCollected) }}</span>
+                <span class="font-data text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(zr.expectedCash ?? (zr.openingCash + zr.cashCollected)) }}</span>
               </div>
+              @if (zr.actualCash !== undefined) {
+                <div class="flex justify-between"><span>{{ app.t('النقدي الفعلي المجرد', 'Actual Counted') }}</span><span class="font-data font-bold">{{ fmtMoney(zr.actualCash) }}</span></div>
+                <div class="flex justify-between font-bold" [class]="(zr.cashVariance || 0) < 0 ? 'text-[#BA1A1A]' : (zr.cashVariance || 0) > 0 ? 'text-[#0057D9]' : 'text-[#0F7A43]'">
+                  <span>{{ app.t('الفارق (عجز / زيادة)', 'Variance') }}</span>
+                  <span class="font-data">{{ (zr.cashVariance || 0) > 0 ? '+' : '' }}{{ fmtMoney(zr.cashVariance || 0) }}</span>
+                </div>
+              }
+              @if (zr.closeNotes) {
+                <div class="text-[11px] text-[#737686] pt-1 border-t border-[#EDEDF8] dark:border-[#272C3B]">{{ app.t('ملاحظات:', 'Notes:') }} {{ zr.closeNotes }}</div>
+              }
             </div>
           </div>
         }
@@ -433,13 +533,18 @@ import {
   `,
 })
 export class ShiftsComponent {
+  readonly Math = Math;
   readonly app = inject(AppStateService);
   private readonly printService = inject(PrintService);
   readonly presetAmounts = [500, 1000, 1500, 2000, 3000];
   readonly openingCash = signal('1500');
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly zReportShift = signal<ShiftSession | null>(null);
   readonly confirmClose = signal<ShiftSession | null>(null);
+  readonly actualCashInput = signal('0');
+  readonly closeNotes = signal('');
 
   readonly cardCls = cardCls;
   readonly tableThCls = tableThCls;
@@ -460,6 +565,17 @@ export class ShiftsComponent {
     return this.closedShifts().filter(
       (s) => !q || s.userName.toLowerCase().includes(q) || s.openedAt.includes(q) || (s.closedAt || '').includes(q)
     );
+  });
+  readonly pagedClosed = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filteredClosed().slice(start, start + this.pageSize());
+  });
+  readonly closeVariance = computed(() => {
+    const cc = this.confirmClose();
+    if (!cc) return 0;
+    const expected = cc.openingCash + cc.cashCollected;
+    const actual = parseFloat(this.actualCashInput());
+    return (Number.isFinite(actual) ? actual : expected) - expected;
   });
   readonly shiftLookupItems = computed<PickerItem[]>(() =>
     this.closedShifts().map((s) => ({
@@ -495,11 +611,24 @@ export class ShiftsComponent {
     this.app.navigate('pos');
   }
 
-  executeCloseShift(): void {
+  openCloseModal(shift: ShiftSession): void {
+    this.confirmClose.set(shift);
+    this.actualCashInput.set((shift.openingCash + shift.cashCollected).toFixed(2));
+    this.closeNotes.set('');
+  }
+
+  executeCloseShift(printNow = false): void {
     const target = this.confirmClose();
     if (target) {
-      const closedAt = this.app.closeShift(target.id);
-      this.zReportShift.set({ ...target, status: 'closed', closedAt: closedAt || undefined });
+      const actualCash = parseFloat(this.actualCashInput());
+      const closed = this.app.closeShift(target.id, {
+        actualCash: Number.isFinite(actualCash) ? actualCash : target.openingCash + target.cashCollected,
+        notes: this.closeNotes(),
+      });
+      if (closed) {
+        this.zReportShift.set(closed);
+        if (printNow) this.printService.printShiftZReport(closed);
+      }
     }
     this.confirmClose.set(null);
   }

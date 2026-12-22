@@ -76,7 +76,7 @@ export interface PickerItem {
             </span>
           }
           <span
-            class="w-7 h-7 rounded-lg bg-[#0057D9]/10 hover:bg-[#0057D9] text-[#0057D9] hover:text-white dark:bg-[#3B82F6]/15 dark:text-[#60A5FA] dark:hover:bg-[#3B82F6] dark:hover:text-white flex items-center justify-center transition-colors"
+            class="w-7 h-7 rounded-lg bg-[#0047B3] hover:bg-[#00358A] text-white shadow-sm flex items-center justify-center transition-colors"
             [title]="app.t('فتح نافذة البحث الكاملة', 'Open full search popup')"
           >
             <lucide-icon name="Search" [size]="14" class="flex items-center" />

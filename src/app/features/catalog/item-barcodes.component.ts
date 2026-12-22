@@ -5,6 +5,7 @@ import { AppStateService } from '../../core/services/app-state.service';
 import { PrintService } from '../../core/services/print.service';
 import { Product } from '../../core/models/pharmacy.models';
 import { formatMoney, generateEan13 } from '../../shared/utils/format';
+import { buildRealBarcodeBars } from '../../shared/utils/barcode';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
@@ -489,33 +490,11 @@ export class ItemBarcodesComponent {
   }
 
   barcodeBars(code: string): { x: number; w: number; h: number }[] {
-    const bars: { x: number; w: number; h: number }[] = [];
-    let x = 2;
-    bars.push({ x, w: 1.4, h: 34 });
-    x += 2.6;
-    bars.push({ x, w: 1.4, h: 34 });
-    x += 3;
-    for (let i = 0; i < code.length; i++) {
-      const d = parseInt(code[i], 10) || (code.charCodeAt(i) % 10);
-      const w1 = (d % 3) + 1.1;
-      const g1 = ((d + 1) % 2) + 1.1;
-      const w2 = ((d + 2) % 2) + 1.1;
-      const guard = i === Math.floor(code.length / 2);
-      bars.push({ x, w: w1, h: guard ? 34 : 29 });
-      x += w1 + g1;
-      bars.push({ x, w: w2, h: guard ? 34 : 29 });
-      x += w2 + 1.4;
-    }
-    bars.push({ x, w: 1.4, h: 34 });
-    x += 2.6;
-    bars.push({ x, w: 1.4, h: 34 });
-    return bars;
+    return buildRealBarcodeBars(code, 32).bars;
   }
 
   barcodeViewWidth(code: string): number {
-    const bars = this.barcodeBars(code);
-    const last = bars[bars.length - 1];
-    return last ? last.x + last.w + 2 : 80;
+    return buildRealBarcodeBars(code, 32).width;
   }
 
   fmtMoney(v: number): string {

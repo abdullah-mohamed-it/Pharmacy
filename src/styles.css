@@ -184,20 +184,6 @@ select option {
   }
 }
 
-/* Global automatic red asterisk for mandatory fields inside forms across all screens */
-div > label:has(+ input[required])::after,
-div > label:has(+ select[required])::after,
-div > label:has(+ textarea[required])::after {
-  content: ' *';
-  color: #BA1A1A;
-  font-weight: 800;
-}
-
-.dark div > label:has(+ input[required])::after,
-.dark div > label:has(+ select[required])::after,
-.dark div > label:has(+ textarea[required])::after {
-  color: #FF897D;
-}
 
 @media print {
   aside,

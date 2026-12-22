@@ -12,6 +12,7 @@ import { PrintButtonComponent } from '../../shared/components/print-button.compo
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { DatePickerComponent } from '../../shared/components/date-picker.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import {
   btnDangerCls,
@@ -72,6 +73,7 @@ const HELD_KEY = 'artech_held_purchases_v1';
     KpiCardComponent,
     ModalComponent,
     PageHeaderComponent,
+    DatePickerComponent,
     StatusLabelComponent,
   ],
   template: `
@@ -330,16 +332,11 @@ const HELD_KEY = 'artech_held_purchases_v1';
                         </div>
                         <div>
                           <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('الإنتاج', 'Production') }}<span [class]="reqStarCls">*</span></label>
-                          <input type="date" [ngModel]="line.productionDate" (ngModelChange)="updateLine(idx, 'productionDate', $event)" [class]="inputCls + ' py-1.5 text-xs font-mono'" />
+                          <app-date-picker [value]="line.productionDate" (valueChange)="updateLine(idx, 'productionDate', $event)" [compact]="true" />
                         </div>
                         <div>
                           <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('الانتهاء', 'Expiry') }}<span [class]="reqStarCls">*</span></label>
-                          <input
-                            type="date"
-                            [ngModel]="line.expiryDate"
-                            (ngModelChange)="updateLine(idx, 'expiryDate', $event)"
-                            [class]="inputCls + ' py-1.5 text-xs font-mono' + (isLineDateInvalid(line) ? ' ' + inputErrorCls : '')"
-                          />
+                          <app-date-picker [value]="line.expiryDate" (valueChange)="updateLine(idx, 'expiryDate', $event)" [compact]="true" [invalid]="isLineDateInvalid(line)" />
                         </div>
                       </div>
                       <app-shelf-life-badge [productionDate]="line.productionDate" [expiryDate]="line.expiryDate" [compact]="true" />

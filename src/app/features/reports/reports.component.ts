@@ -11,7 +11,7 @@ import { ExportButtonComponent } from '../../shared/components/export-button.com
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { PrintButtonComponent } from '../../shared/components/print-button.component';
-import { PickerItem } from '../../shared/components/entity-picker.component';
+import { EntityPickerComponent, PickerItem } from '../../shared/components/entity-picker.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { daysUntil, formatMoney } from '../../shared/utils/format';
@@ -50,6 +50,7 @@ interface ItemMovementRow {
     PrintButtonComponent,
     StatusLabelComponent,
     ChartCanvasComponent,
+    EntityPickerComponent,
     SearchLookupButtonComponent,
   ],
   template: `
@@ -684,15 +685,14 @@ interface ItemMovementRow {
             <label class="block text-xs font-semibold mb-1.5 text-[#424654] dark:text-[#C3C6D7]">
               {{ app.t('اختر الصنف لعرض سجل حركته', 'Select product') }}
             </label>
-            <select
-              [ngModel]="itemCardProdId()"
-              (ngModelChange)="itemCardProdId.set($event)"
-              [class]="inputCls"
-            >
-              @for (p of app.state().products; track p.id) {
-                <option [value]="p.id">{{ p.nameAr }} — {{ p.barcode }}</option>
-              }
-            </select>
+            <app-entity-picker
+              [items]="itemCardPickerItems()"
+              [value]="itemCardProdId()"
+              (valueChange)="itemCardProdId.set($event)"
+              [placeholder]="app.t('ابحث باسم الصنف أو امسح الباركود...', 'Search product or scan barcode...')"
+              [popupTitle]="app.t('اختيار الصنف لعرض كارت الحركة', 'Select Product for Item Card')"
+              [allowBarcodeScan]="true"
+            />
           </div>
           @if (selectedProduct(); as prod) {
             <div class="flex items-center gap-5 text-sm flex-wrap">
@@ -1757,6 +1757,18 @@ export class ReportsComponent implements OnInit {
 
   readonly selectedProduct = computed<Product | undefined>(() =>
     this.app.state().products.find((p) => p.id === this.itemCardProdId())
+  );
+
+  readonly itemCardPickerItems = computed<PickerItem[]>(() =>
+    this.app.state().products.map((p) => ({
+      id: p.id,
+      label: this.app.lang() === 'ar' ? p.nameAr : p.nameEn,
+      sublabel: p.batchNumber,
+      barcode: p.barcode,
+      extraCodes: [p.gtin, p.itemCode, ...(p.extraBarcodes?.map((b) => b.code) || [])].filter((c): c is string => !!c),
+      badge: `${this.app.t('الرصيد', 'Stock')}: ${p.stock}`,
+      meta: this.fmtMoney(p.sellPrice),
+    }))
   );
 
   readonly itemCardMovements = computed<ItemMovementRow[]>(() => {

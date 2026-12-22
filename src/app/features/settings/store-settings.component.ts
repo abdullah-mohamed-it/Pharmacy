@@ -207,6 +207,55 @@ import {
         </div>
       </form>
 
+      <!-- Return Authorization PIN Setting -->
+      <div [class]="cardCls + ' p-5 sm:p-6 space-y-4'">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold flex items-center gap-2 text-[#191B23] dark:text-[#E1E2ED]">
+              <lucide-icon name="ShieldCheck" [size]="18" class="text-[#0057D9]" />
+              <span>{{ app.t('حماية المرتجعات برقم سري', 'Return Authorization PIN') }}</span>
+            </h2>
+            <p class="text-xs text-[#737686] mt-0.5">
+              {{
+                app.t(
+                  'عند تفعيل هذا الخيار سيُطلب إدخال الرقم السري للمشرف قبل اعتماد أي مرتجع من شاشة البيع.',
+                  'When enabled, cashiers must enter the supervisor PIN before completing a return from POS.'
+                )
+              }}
+            </p>
+          </div>
+          <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F4F6FC] dark:bg-[#0F131D] cursor-pointer shrink-0">
+            <input type="checkbox" name="requireReturnPin" [(ngModel)]="form.requireReturnPin" class="w-4 h-4 accent-[#0057D9] cursor-pointer" />
+            <span class="text-xs font-bold text-[#191B23] dark:text-[#E1E2ED]">
+              {{ app.t('تفعيل طلب الرقم السري', 'Require Return PIN') }}
+            </span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-[#424654] dark:text-[#C3C6D7]">
+              {{ app.t('الرقم السري للمرتجعات (PIN)', 'Return PIN Code') }}
+            </label>
+            <input
+              type="text"
+              name="returnPin"
+              [(ngModel)]="form.returnPin"
+              maxlength="8"
+              placeholder="1234"
+              dir="ltr"
+              [class]="inputCls + ' font-data font-bold tracking-widest'"
+            />
+          </div>
+          <div class="flex justify-end">
+            <button type="button" (click)="handleSave()" [class]="btnPrimaryCls">
+              <lucide-icon name="Save" [size]="16" />
+              <span>{{ app.t('حفظ إعداد المرتجعات', 'Save Return PIN') }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Login Background Image Setting -->
       <div [class]="cardCls + ' p-5 sm:p-6 space-y-4'">
         <div>
@@ -431,8 +480,9 @@ export class StoreSettingsComponent implements OnInit {
   readonly btnDangerCls = btnDangerCls;
 
   ngOnInit(): void {
-    this.form = { ...this.app.state().storeSettings };
-    const code = this.app.state().storeSettings.country || 'EG';
+    const st = this.app.state().storeSettings;
+    this.form = { ...st, returnPin: st.returnPin || '1234', requireReturnPin: !!st.requireReturnPin };
+    const code = st.country || 'EG';
     this.msgCountry.set(code);
     this.msgForm = { ...this.app.state().invoiceMessaging[code] };
   }

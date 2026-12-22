@@ -11,6 +11,7 @@ import { ShelfLifeBadgeComponent } from '../../shared/components/shelf-life-badg
 import { PrintButtonComponent } from '../../shared/components/print-button.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { DatePickerComponent } from '../../shared/components/date-picker.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import {
   btnPrimaryCls,
@@ -43,6 +44,7 @@ import {
     PrintButtonComponent,
     ModalComponent,
     PageHeaderComponent,
+    DatePickerComponent,
     StatusLabelComponent,
   ],
   template: `
@@ -498,14 +500,14 @@ import {
                     </div>
                     <div>
                       <label [class]="labelCls">{{ app.t('تاريخ الإنتاج', 'Production Date') }}<span [class]="reqStarCls">*</span></label>
-                      <input type="date" [(ngModel)]="ed.productionDate" [class]="inputCls + ' font-mono' + (fieldErr('productionDate') ? ' ' + inputErrorCls : '')" />
+                      <app-date-picker [value]="ed.productionDate || ''" (valueChange)="ed.productionDate = $event" [invalid]="!!fieldErr('productionDate')" />
                       @if (fieldErr('productionDate'); as err) {
                         <p [class]="fieldErrorCls"><lucide-icon name="AlertCircle" [size]="12" />{{ err }}</p>
                       }
                     </div>
                     <div>
                       <label [class]="labelCls">{{ app.t('تاريخ الانتهاء', 'Expiry Date') }}<span [class]="reqStarCls">*</span></label>
-                      <input type="date" [(ngModel)]="ed.expiryDate" [class]="inputCls + ' font-mono' + (fieldErr('expiryDate') ? ' ' + inputErrorCls : '')" />
+                      <app-date-picker [value]="ed.expiryDate || ''" (valueChange)="ed.expiryDate = $event" [invalid]="!!fieldErr('expiryDate')" />
                       @if (fieldErr('expiryDate'); as err) {
                         <p [class]="fieldErrorCls"><lucide-icon name="AlertCircle" [size]="12" />{{ err }}</p>
                       }
@@ -539,11 +541,11 @@ import {
                           </div>
                           <div class="col-span-1 sm:col-span-3">
                             <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('الإنتاج', 'Prod') }}</label>
-                            <input type="date" [(ngModel)]="b.productionDate" [class]="inputCls + ' py-1.5 text-xs font-mono'" />
+                            <app-date-picker [value]="b.productionDate" (valueChange)="b.productionDate = $event" [compact]="true" />
                           </div>
                           <div class="col-span-1 sm:col-span-3">
                             <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('الانتهاء', 'Exp') }}</label>
-                            <input type="date" [(ngModel)]="b.expiryDate" [class]="inputCls + ' py-1.5 text-xs font-mono'" />
+                            <app-date-picker [value]="b.expiryDate" (valueChange)="b.expiryDate = $event" [compact]="true" />
                           </div>
                           <div class="col-span-2 sm:col-span-1 flex justify-end">
                             <button type="button" (click)="removeBatchRow(b.id)" [class]="iconBtnDangerCls" [title]="app.t('حذف', 'Remove')">
