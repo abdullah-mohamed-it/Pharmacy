@@ -728,6 +728,13 @@ export class AppStateService {
             loginBgImage: 'assets/images/pharmacy_bg_clean_1797762563202.jpg',
           };
         }
+        if (Array.isArray(merged.menuItems)) {
+          merged.menuItems = merged.menuItems.map((m) =>
+            m.viewId === 'payment-methods' && m.groupId !== 'settings'
+              ? { ...m, groupId: 'settings', order: 5 }
+              : m
+          );
+        }
         if (Array.isArray(merged.paymentMethods)) {
           merged.paymentMethods = merged.paymentMethods.filter((pm) => pm.id !== 'pm-ins');
         }
@@ -924,7 +931,10 @@ export class AppStateService {
         body: JSON.stringify({ email: cleanId, password }),
       });
 
-      if (res.ok) {
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      const isJson = contentType.includes('application/json');
+
+      if (res.ok && isJson) {
         const data = (await res.json()) as {
           ok?: boolean;
           token?: string;
@@ -961,7 +971,7 @@ export class AppStateService {
         }
       }
 
-      if (res.status === 400 || res.status === 401 || res.status === 403) {
+      if (isJson && (res.status === 400 || res.status === 401 || res.status === 403)) {
         const errBody = (await res.json().catch(() => ({}))) as { error?: string };
         return {
           ok: false,
@@ -971,13 +981,19 @@ export class AppStateService {
         };
       }
 
-      if (res.status === 404) {
+      // Static hosting fallback (e.g., Vercel SPA returning 404/405/501 or HTML instead of API JSON)
+      if (
+        res.status === 404 ||
+        res.status === 405 ||
+        res.status === 501 ||
+        !isJson
+      ) {
         const localRes = this.authenticateLocal(cleanId, false, password);
         if (localRes.ok) {
           this.notify(
             this.t(
-              'تم الدخول بالوضع المحلي لأن الخادم غير متاح على هذه الاستضافة — لتفعيل المزامنة بين الأجهزة ارفع النسخة مع السيرفر',
-              'Signed in locally because the backend API is unavailable on this host'
+              'تم الدخول بالوضع المحلي لأن الخادم غير مفعّل على هذه الاستضافة — للمزامنة بين الأجهزة ارفع النسخة مع السيرفر',
+              'Signed in locally because the backend API is not active on this host'
             ),
             'info'
           );

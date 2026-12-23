@@ -57,7 +57,7 @@ interface NotificationItem {
 
       <!-- Sidebar Shared Template -->
       <ng-template #sidebarTpl let-isDrawer="isDrawer">
-        <div class="relative flex flex-col h-full bg-gradient-to-b from-[#041438] via-[#061A4D] to-[#081F57] text-white select-none">
+        <div data-no-spinner="1" class="relative flex flex-col h-full bg-gradient-to-b from-[#041438] via-[#061A4D] to-[#081F57] text-white select-none">
           <!-- Top Brand Area (matched to reference card with login ARTech emblem) -->
           <div
             class="border-b border-white/10 shrink-0 py-3.5"

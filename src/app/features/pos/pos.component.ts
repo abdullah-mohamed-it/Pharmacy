@@ -3,8 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { AppStateService } from '../../core/services/app-state.service';
 import { PrintService } from '../../core/services/print.service';
-import { InvoiceItem, PaymentMethod, Product, ProductBatch, SaleInvoice } from '../../core/models/pharmacy.models';
-import { formatMoney, uid } from '../../shared/utils/format';
+import { InvoiceItem, Product, ProductBatch, SaleInvoice } from '../../core/models/pharmacy.models';
+import { formatMoney } from '../../shared/utils/format';
 import {
   daysUntilExpiry,
   findOlderAvailableBatch,
@@ -19,7 +19,7 @@ import { BrandLogoComponent } from '../../shared/components/brand-logo.component
 import { EntityPickerComponent, PickerItem } from '../../shared/components/entity-picker.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
-import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, iconBtnEditCls, inputCls, inputIconCls } from '../../shared/utils/ui-classes';
+import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, inputIconCls } from '../../shared/utils/ui-classes';
 
 @Component({
   selector: 'app-pos',
@@ -465,109 +465,137 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, iconBtnEditC
                   </div>
                 </div>
               } @else {
-                <!-- STEP 2: COMPACT NO-SCROLL PAYMENT & SETTLEMENT VIEW -->
-                <div class="px-3.5 py-2.5 bg-gradient-to-l from-[#041438] to-[#0057D9] text-white flex items-center justify-between shrink-0">
-                  <div class="flex items-center gap-2 min-w-0">
+                <!-- STEP 2: EXECUTIVE PAYMENT & SETTLEMENT VIEW -->
+                <div class="px-4 py-3 bg-gradient-to-l from-[#041438] to-[#0057D9] text-white flex items-center justify-between shrink-0">
+                  <div class="flex items-center gap-2.5 min-w-0">
                     <button
                       type="button"
                       (click)="checkoutStep.set('cart')"
-                      class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                      class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer transition-colors shrink-0"
                       [title]="app.t('العودة للفاتورة', 'Back to Cart')"
                     >
-                      <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowRight' : 'ArrowLeft'" [size]="15" />
+                      <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowRight' : 'ArrowLeft'" [size]="16" />
                     </button>
                     <div class="min-w-0">
-                      <h2 class="text-[13px] font-extrabold leading-tight truncate">{{ app.t('اختيار طريقة الدفع والسداد', 'Payment & Settlement') }}</h2>
-                      <div class="text-[10px] text-white/80 font-data leading-tight truncate">
+                      <h2 class="text-sm font-extrabold leading-tight truncate">{{ app.t('اختيار طريقة الدفع والسداد', 'Payment & Settlement') }}</h2>
+                      <div class="text-[11px] text-white/80 font-data leading-tight truncate">
                         {{ selectedCustomerName() }} · {{ cartQtyCount() }} {{ app.t('قطعة', 'pcs') }}
                       </div>
                     </div>
                   </div>
-                  <span class="px-2 py-0.5 rounded-md bg-white/15 text-[10px] font-data font-bold shrink-0">2 / 2</span>
+                  <span class="px-2.5 py-0.5 rounded-md bg-white/15 border border-white/20 text-[10px] font-data font-bold shrink-0">2 / 2</span>
                 </div>
 
-                <!-- Compact Payment Controls (fits without scroll) -->
-                <div class="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2 bg-[#F8FAFF] dark:bg-[#0F131D]/60">
-                  <!-- Compact Amount Due Banner -->
-                  <div class="rounded-xl bg-[#061A4D] text-white px-3 py-2.5 space-y-1 shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] text-white/75">
-                      <span>{{ app.t('فرعي:', 'Sub:') }} <strong class="font-data tabular-nums text-white">{{ fmtMoney(totals().subtotal) }}</strong></span>
+                <!-- Balanced Payment Controls (fits cleanly with zero scroll) -->
+                <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-2.5 bg-[#F4F6FC] dark:bg-[#0F131D]/70">
+                  <!-- Executive Amount Due Summary Card -->
+                  <div class="rounded-2xl bg-gradient-to-br from-[#051642] via-[#061A4D] to-[#0A2F80] border border-[#38E1FF]/20 text-white p-3.5 shadow-md shadow-[#061A4D]/15">
+                    <div [class]="totals().discount > 0 ? 'grid grid-cols-3 gap-2 text-center' : 'grid grid-cols-2 gap-2 text-center'">
+                      <div class="rounded-xl bg-white/[0.06] border border-white/10 px-2.5 py-1.5">
+                        <div class="text-[10px] font-medium text-[#BAE6FD]/80">{{ app.t('المجموع الفرعي', 'Subtotal') }}</div>
+                        <div class="font-data tabular-nums text-[13px] font-bold text-white mt-0.5">
+                          {{ totals().subtotal.toFixed(2) }}
+                          <span class="text-[9px] font-semibold text-white/65 ms-0.5">{{ app.countryProfile().currencyAr }}</span>
+                        </div>
+                      </div>
                       @if (totals().discount > 0) {
-                        <span class="text-[#FCA5A5]">{{ app.t('خصم:', 'Disc:') }} <strong class="font-data tabular-nums">-{{ fmtMoney(totals().discount) }}</strong></span>
+                        <div class="rounded-xl bg-[#EF4444]/15 border border-[#FCA5A5]/25 px-2.5 py-1.5">
+                          <div class="text-[10px] font-medium text-[#FECACA]">{{ app.t('الخصم المطبق', 'Discount') }}</div>
+                          <div class="font-data tabular-nums text-[13px] font-bold text-[#FCA5A5] mt-0.5">
+                            -{{ totals().discount.toFixed(2) }}
+                            <span class="text-[9px] font-semibold text-[#FECACA]/75 ms-0.5">{{ app.countryProfile().currencyAr }}</span>
+                          </div>
+                        </div>
                       }
-                      <span>{{ app.t('ضريبة:', 'Tax:') }} <strong class="font-data tabular-nums text-white">{{ fmtMoney(totals().taxAmount) }}</strong></span>
+                      <div class="rounded-xl bg-white/[0.06] border border-white/10 px-2.5 py-1.5">
+                        <div class="text-[10px] font-medium text-[#BAE6FD]/80">{{ app.t('الضريبة المضافة', 'VAT / Tax') }}</div>
+                        <div class="font-data tabular-nums text-[13px] font-bold text-white mt-0.5">
+                          {{ totals().taxAmount.toFixed(2) }}
+                          <span class="text-[9px] font-semibold text-white/65 ms-0.5">{{ app.countryProfile().currencyAr }}</span>
+                        </div>
+                      </div>
                     </div>
-                    <div class="pt-1.5 border-t border-white/15 flex items-baseline justify-between gap-2">
-                      <span class="text-[11px] font-extrabold text-[#BAE6FD]">{{ app.t('الصافي المطلوب سداده', 'Amount Due') }}</span>
-                      <span class="font-data tabular-nums text-xl font-extrabold text-[#7CE8FF] whitespace-nowrap leading-none">{{ fmtMoney(totals().grandTotal) }}</span>
+
+                    <div class="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between gap-3">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-[#38E1FF] shrink-0"></span>
+                        <span class="text-xs font-extrabold text-[#E0F2FE] truncate">{{ app.t('الصافي المطلوب سداده', 'Amount Due') }}</span>
+                      </div>
+                      <div class="flex items-baseline gap-1.5 whitespace-nowrap">
+                        <span class="font-data tabular-nums text-[26px] font-extrabold tracking-tight text-[#7CE8FF] leading-none">{{ totals().grandTotal.toFixed(2) }}</span>
+                        <span class="text-[11px] font-bold text-[#BAE6FD]/90">{{ app.countryProfile().currencyAr }}</span>
+                      </div>
                     </div>
                   </div>
 
-                  <!-- Payment Methods Header + Inline Manage Button -->
+                  <!-- Clean 2x2 Payment Method Cards -->
                   <div class="space-y-1.5">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-bold text-[#424654] dark:text-[#C3C6D7]">
+                    <div class="flex items-center justify-between gap-2 px-0.5">
+                      <span class="text-[11px] font-extrabold text-[#334155] dark:text-[#C3C6D7]">
                         {{ app.t('اختر طريقة الدفع', 'Select Payment Method') }}
                       </span>
-                      <button
-                        type="button"
-                        (click)="openPmManager()"
-                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#0057D9]/30 bg-[#0057D9]/8 hover:bg-[#0057D9]/15 text-[#0057D9] dark:text-[#84CFFF] text-[10px] font-bold cursor-pointer transition-colors"
-                        [title]="app.t('تعديل أو إضافة أو حذف طرق الدفع', 'Manage payment methods')"
-                      >
-                        <lucide-icon name="Settings" [size]="11" />
-                        <span>{{ app.t('إدارة الطرق', 'Manage') }}</span>
-                      </button>
                     </div>
-                    <div class="grid grid-cols-2 gap-1.5">
+                    <div class="grid grid-cols-2 gap-2">
                       @for (pm of activePaymentMethods(); track pm.id) {
                         <button
                           type="button"
                           (click)="paymentMethodId.set(pm.id)"
                           [class]="
                             paymentMethodId() === pm.id
-                              ? 'relative text-start px-2.5 py-2 rounded-lg border-2 border-[#0057D9] bg-[#0057D9]/8 dark:bg-[#0057D9]/20 transition-all cursor-pointer flex items-center gap-2'
-                              : 'relative text-start px-2.5 py-2 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-white dark:bg-[#161B26] hover:border-[#0057D9]/55 transition-all cursor-pointer flex items-center gap-2'
+                              ? 'relative text-start px-3 py-2.5 rounded-xl border-2 border-[#0057D9] bg-[#0057D9]/[0.07] dark:bg-[#0057D9]/20 shadow-sm shadow-[#0057D9]/15 transition-all cursor-pointer flex items-center gap-2.5'
+                              : 'relative text-start px-3 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-[#323747] bg-white dark:bg-[#161B26] hover:border-[#0057D9]/55 hover:bg-[#F8FAFF] transition-all cursor-pointer flex items-center gap-2.5'
                           "
                         >
                           <div
                             [class]="
                               paymentMethodId() === pm.id
-                                ? 'w-7 h-7 rounded-lg bg-[#0057D9] text-white flex items-center justify-center shrink-0'
-                                : 'w-7 h-7 rounded-lg bg-[#F2F3FE] dark:bg-[#1D2230] text-[#424654] dark:text-[#C3C6D7] flex items-center justify-center shrink-0'
+                                ? 'w-8 h-8 rounded-lg bg-[#0057D9] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#0057D9]/30'
+                                : 'w-8 h-8 rounded-lg bg-[#F1F5F9] dark:bg-[#1D2230] text-[#475569] dark:text-[#C3C6D7] flex items-center justify-center shrink-0'
                             "
                           >
-                            <lucide-icon [name]="pmIcon(pm.type)" [size]="13" />
+                            <lucide-icon [name]="pmIcon(pm.type)" [size]="15" />
                           </div>
                           <div class="min-w-0 flex-1">
-                            <div [class]="paymentMethodId() === pm.id ? 'text-[11px] font-extrabold text-[#0057D9] dark:text-[#84CFFF] leading-tight line-clamp-2' : 'text-[11px] font-bold text-[#191B23] dark:text-[#E1E2ED] leading-tight line-clamp-2'">
+                            <div [class]="paymentMethodId() === pm.id ? 'text-[11.5px] font-extrabold text-[#0057D9] dark:text-[#84CFFF] leading-snug line-clamp-2' : 'text-[11.5px] font-bold text-[#1E293B] dark:text-[#E1E2ED] leading-snug line-clamp-2'">
                               {{ app.lang() === 'ar' ? pm.nameAr : pm.nameEn }}
                             </div>
                           </div>
+                          @if (paymentMethodId() === pm.id) {
+                            <lucide-icon name="CheckCircle2" [size]="15" class="text-[#0057D9] dark:text-[#84CFFF] shrink-0" />
+                          }
                         </button>
                       }
                     </div>
                   </div>
 
-                  <!-- Discount (F8) + Cash Calculator compactly side-by-side when cash selected -->
-                  <div [class]="isCashSelected() ? 'grid grid-cols-12 gap-1.5 items-stretch' : 'block'">
-                    <div [class]="(isCashSelected() ? 'col-span-5' : '') + ' rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] p-2.5 flex flex-col justify-between gap-1.5'">
-                      <div class="flex items-center justify-between gap-1">
-                        <label class="text-[11px] font-bold text-[#424654] dark:text-[#C3C6D7] whitespace-nowrap">
-                          {{ app.t('الخصم (F8)', 'Discount') }}
-                        </label>
-                        <div class="inline-flex rounded-md border border-[#CBD5E1] dark:border-[#323747] overflow-hidden bg-[#F8FAFF] dark:bg-[#0F131D] shrink-0">
-                          <button
-                            type="button"
-                            (click)="discountMode.set('amount')"
-                            [class]="discountMode() === 'amount' ? 'px-1.5 py-0.5 text-[9px] font-extrabold bg-[#0057D9] text-white cursor-pointer' : 'px-1.5 py-0.5 text-[9px] font-bold text-[#64748B] cursor-pointer'"
-                          >{{ app.countryProfile().currencyAr }}</button>
-                          <button
-                            type="button"
-                            (click)="discountMode.set('percent')"
-                            [class]="discountMode() === 'percent' ? 'px-1.5 py-0.5 text-[9px] font-extrabold bg-[#0057D9] text-white cursor-pointer' : 'px-1.5 py-0.5 text-[9px] font-bold text-[#64748B] cursor-pointer'"
-                          >%</button>
+                  <!-- Sleek Horizontal Discount Bar (F8) -->
+                  <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] px-3 py-2 flex items-center justify-between gap-2 shadow-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <div class="w-7 h-7 rounded-lg bg-[#FEF3C7] dark:bg-[#A14A05]/25 text-[#B45309] dark:text-[#FCD34D] flex items-center justify-center shrink-0">
+                        <lucide-icon name="Percent" [size]="13" />
+                      </div>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <label class="text-[11.5px] font-extrabold text-[#1E293B] dark:text-[#E1E2ED] whitespace-nowrap">
+                            {{ app.t('الخصم', 'Discount') }}
+                          </label>
+                          <kbd class="px-1 py-0.2 rounded bg-[#F1F5F9] dark:bg-[#1D2230] border border-[#CBD5E1] dark:border-[#323747] font-data text-[9px] font-bold text-[#64748B]">F8</kbd>
                         </div>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <div class="inline-flex rounded-lg border border-[#CBD5E1] dark:border-[#323747] overflow-hidden bg-[#F8FAFC] dark:bg-[#0F131D] p-0.5">
+                        <button
+                          type="button"
+                          (click)="discountMode.set('amount')"
+                          [class]="discountMode() === 'amount' ? 'px-2 py-1 rounded-md text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer' : 'px-2 py-1 rounded-md text-[10px] font-bold text-[#64748B] cursor-pointer'"
+                        >{{ app.countryProfile().currencyAr }}</button>
+                        <button
+                          type="button"
+                          (click)="discountMode.set('percent')"
+                          [class]="discountMode() === 'percent' ? 'px-2 py-1 rounded-md text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer' : 'px-2 py-1 rounded-md text-[10px] font-bold text-[#64748B] cursor-pointer'"
+                        >%</button>
                       </div>
                       <input
                         #discountInput
@@ -576,20 +604,36 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, iconBtnEditC
                         step="1"
                         [ngModel]="invoiceDiscount()"
                         (ngModelChange)="invoiceDiscount.set($event)"
-                        [class]="inputCls + ' font-data tabular-nums py-1.5 px-2 text-sm font-bold'"
+                        [class]="inputCls + ' w-24 text-center font-data tabular-nums py-1.5 px-2 text-sm font-extrabold'"
                       />
+                      @if (+invoiceDiscount() > 0) {
+                        <button
+                          type="button"
+                          (click)="invoiceDiscount.set('0')"
+                          class="w-7 h-7 rounded-lg flex items-center justify-center text-[#BA1A1A] hover:bg-[#BA1A1A]/10 cursor-pointer shrink-0"
+                          [title]="app.t('مسح الخصم', 'Clear discount')"
+                        >
+                          <lucide-icon name="X" [size]="14" />
+                        </button>
+                      }
                     </div>
+                  </div>
 
-                    @if (isCashSelected()) {
-                      <div class="col-span-7 rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] p-2.5 space-y-1.5">
-                        <div class="flex items-center justify-between gap-1">
-                          <label class="text-[11px] font-bold text-[#424654] dark:text-[#C3C6D7] truncate">{{ app.t('المدفوع نقداً', 'Cash Paid') }}</label>
-                          @if (changeDue() > 0) {
-                            <span class="text-[10px] font-extrabold font-data tabular-nums text-[#0F7A43] dark:text-[#6EE7B7] whitespace-nowrap">
-                              {{ app.t('الباقي:', 'Chg:') }} {{ fmtMoney(changeDue()) }}
-                            </span>
-                          }
-                        </div>
+                  <!-- Clean Full-Width Cash Received Card -->
+                  @if (isCashSelected()) {
+                    <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] px-3 py-2.5 space-y-2 shadow-xs">
+                      <div class="flex items-center justify-between gap-2">
+                        <label class="text-[11.5px] font-extrabold text-[#1E293B] dark:text-[#E1E2ED] flex items-center gap-1.5">
+                          <lucide-icon name="Banknote" [size]="14" class="text-[#0F7A43]" />
+                          <span>{{ app.t('المبلغ المدفوع نقداً', 'Cash Received') }}</span>
+                        </label>
+                        @if (changeDue() > 0) {
+                          <span class="px-2 py-0.5 rounded-md bg-[#0F7A43]/12 text-[#0F7A43] dark:text-[#6EE7B7] text-[10.5px] font-extrabold font-data tabular-nums whitespace-nowrap">
+                            {{ app.t('الباقي:', 'Change:') }} {{ fmtMoney(changeDue()) }}
+                          </span>
+                        }
+                      </div>
+                      <div class="flex items-center gap-2">
                         <input
                           type="number"
                           min="0"
@@ -597,42 +641,42 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, iconBtnEditC
                           [ngModel]="cashPaid()"
                           (ngModelChange)="cashPaid.set($event)"
                           [placeholder]="totals().grandTotal.toFixed(2)"
-                          [class]="inputCls + ' font-data tabular-nums py-1.5 px-2 text-sm font-extrabold'"
+                          [class]="inputCls + ' w-32 shrink-0 text-center font-data tabular-nums py-1.5 px-2 text-sm font-extrabold'"
                         />
-                        <div class="grid grid-cols-4 gap-1">
+                        <div class="flex-1 grid grid-cols-4 gap-1">
                           <button
                             type="button"
                             (click)="cashPaid.set(totals().grandTotal.toFixed(2))"
-                            class="py-1 rounded-md border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] text-[9px] font-bold cursor-pointer whitespace-nowrap"
+                            class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10px] font-bold cursor-pointer whitespace-nowrap transition-colors"
                           >{{ app.t('بالضبط', 'Exact') }}</button>
                           <button
                             type="button"
                             (click)="addCashPreset(50)"
-                            class="py-1 rounded-md border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] text-[9px] font-data font-bold cursor-pointer"
+                            class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10px] font-data font-bold cursor-pointer transition-colors"
                           >+50</button>
                           <button
                             type="button"
                             (click)="addCashPreset(100)"
-                            class="py-1 rounded-md border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] text-[9px] font-data font-bold cursor-pointer"
+                            class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10px] font-data font-bold cursor-pointer transition-colors"
                           >+100</button>
                           <button
                             type="button"
                             (click)="addCashPreset(200)"
-                            class="py-1 rounded-md border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] text-[9px] font-data font-bold cursor-pointer"
+                            class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10px] font-data font-bold cursor-pointer transition-colors"
                           >+200</button>
                         </div>
                       </div>
-                    }
-                  </div>
+                    </div>
+                  }
 
-                  <!-- Optional Digital Invoice Delivery (Always Visible — No Scroll) -->
-                  <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] p-2.5 space-y-1.5">
-                    <div class="text-[11px] font-bold text-[#424654] dark:text-[#C3C6D7]">
+                  <!-- Optional Digital Invoice Delivery (Always Visible — Zero Scroll) -->
+                  <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] px-3 py-2.5 space-y-1.5 shadow-xs">
+                    <div class="text-[11px] font-extrabold text-[#334155] dark:text-[#C3C6D7]">
                       {{ app.t('إرسال الفاتورة الرقمية (اختياري)', 'Digital Receipt Delivery (Optional)') }}
                     </div>
-                    <div class="grid grid-cols-2 gap-1.5">
-                      <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-[#C3C6D7] dark:border-[#323747] bg-white dark:bg-[#0F131D] focus-within:border-[#0F7A43] focus-within:ring-2 focus-within:ring-[#0F7A43]/20">
-                        <lucide-icon name="MessageCircle" [size]="13" class="text-[#0F7A43] shrink-0" />
+                    <div class="grid grid-cols-2 gap-2">
+                      <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFC] dark:bg-[#0F131D] focus-within:bg-white focus-within:border-[#0F7A43] focus-within:ring-2 focus-within:ring-[#0F7A43]/20 transition-colors">
+                        <lucide-icon name="MessageCircle" [size]="14" class="text-[#0F7A43] shrink-0" />
                         <input
                           type="tel"
                           [ngModel]="sendPhone()"
@@ -641,8 +685,8 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, iconBtnEditC
                           class="flex-1 min-w-0 bg-transparent text-[11px] font-data text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:outline-none"
                         />
                       </div>
-                      <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-[#C3C6D7] dark:border-[#323747] bg-white dark:bg-[#0F131D] focus-within:border-[#0057D9] focus-within:ring-2 focus-within:ring-[#0057D9]/20">
-                        <lucide-icon name="Mail" [size]="13" class="text-[#0057D9] shrink-0" />
+                      <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFC] dark:bg-[#0F131D] focus-within:bg-white focus-within:border-[#0057D9] focus-within:ring-2 focus-within:ring-[#0057D9]/20 transition-colors">
+                        <lucide-icon name="Mail" [size]="14" class="text-[#0057D9] shrink-0" />
                         <input
                           type="email"
                           [ngModel]="sendEmail()"
@@ -656,12 +700,12 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, iconBtnEditC
                 </div>
 
                 <!-- Pinned Settlement Action Bar -->
-                <div class="shrink-0 p-2.5 border-t border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] space-y-1.5">
+                <div class="shrink-0 p-3 border-t border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] space-y-2">
                   <button
                     type="button"
                     [disabled]="cart().length === 0"
                     (click)="handleCheckout('print')"
-                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#0057D9] hover:bg-[#0041A7] disabled:opacity-45 disabled:cursor-not-allowed text-white font-extrabold text-[13px] shadow-md shadow-[#0057D9]/25 transition-colors cursor-pointer whitespace-nowrap"
+                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0057D9] hover:bg-[#0041A7] disabled:opacity-45 disabled:cursor-not-allowed text-white font-extrabold text-[13px] shadow-md shadow-[#0057D9]/25 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <lucide-icon name="Printer" [size]="16" />
                     <span>{{ app.t('تأكيد الدفع والطباعة (F9)', 'Confirm Pay & Print (F9)') }}</span>
@@ -1025,110 +1069,6 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, iconBtnEditC
         <button type="button" (click)="closeBatchModal()" [class]="btnSecondaryCls">{{ app.t('إغلاق', 'Close') }}</button>
       </div>
     </app-modal>
-    <!-- Inline Payment Methods Manager Modal (Live in POS) -->
-    <app-modal
-      [open]="pmManagerOpen()"
-      (closed)="pmManagerOpen.set(false)"
-      [title]="app.t('إدارة طرق الدفع والتحصيل', 'Manage Payment Methods')"
-      [subtitle]="app.t('إضافة أو تعديل أو تعطيل أو حذف أي طريقة دفع مباشرة دون فقدان السلة', 'Add, edit, toggle, or remove payment methods without losing your cart')"
-      icon="CreditCard"
-      size="md"
-    >
-      <div class="space-y-4">
-        <div class="space-y-2 max-h-60 overflow-y-auto pe-1">
-          @for (pm of app.state().paymentMethods; track pm.id) {
-            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F8FAFF] dark:bg-[#0F131D]/60">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-lg bg-white dark:bg-[#161B26] border border-[#DFE2F3] dark:border-[#272C3B] flex items-center justify-center text-[#0057D9] dark:text-[#84CFFF] shrink-0">
-                  <lucide-icon [name]="pmIcon(pm.type)" [size]="15" />
-                </div>
-                <div class="min-w-0">
-                  <div class="text-xs font-bold text-[#191B23] dark:text-[#E1E2ED] truncate">{{ pm.nameAr }}</div>
-                  <div class="text-[10px] text-[#737686] truncate">{{ pm.nameEn }} · {{ pm.feePercent }}%</div>
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  (click)="togglePmActive(pm.id)"
-                  class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer transition-colors"
-                  [class]="pm.active ? 'bg-[#0F7A43]/15 text-[#0F7A43] dark:text-[#6EE7B7]' : 'bg-[#737686]/15 text-[#737686]'"
-                >
-                  {{ pm.active ? app.t('مفعّل', 'Active') : app.t('معطّل', 'Off') }}
-                </button>
-                <button
-                  type="button"
-                  (click)="editPm(pm)"
-                  [class]="iconBtnEditCls + ' w-7 h-7'"
-                  [title]="app.t('تعديل', 'Edit')"
-                >
-                  <lucide-icon name="Edit3" [size]="13" />
-                </button>
-                <button
-                  type="button"
-                  (click)="deletePm(pm)"
-                  [class]="iconBtnDangerCls + ' w-7 h-7'"
-                  [title]="app.t('حذف', 'Delete')"
-                >
-                  <lucide-icon name="Trash2" [size]="13" />
-                </button>
-              </div>
-            </div>
-          }
-        </div>
-
-        <form (ngSubmit)="savePm()" class="pt-3 border-t border-[#DFE2F3] dark:border-[#272C3B] space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-[#191B23] dark:text-[#E1E2ED]">
-              {{ pmEditId() ? app.t('تعديل طريقة الدفع المحددة', 'Edit Selected Method') : app.t('إضافة طريقة دفع جديدة', 'Add New Method') }}
-            </span>
-            @if (pmEditId()) {
-              <button type="button" (click)="resetPmForm()" class="text-[11px] font-bold text-[#0057D9] cursor-pointer">
-                {{ app.t('إضافة جديدة بدلاً منها', 'New instead') }}
-              </button>
-            }
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] font-bold text-[#64748B] mb-1">{{ app.t('الاسم بالعربية *', 'Arabic Name *') }}</label>
-              <input required name="pmNameAr" [ngModel]="pmNameAr()" (ngModelChange)="pmNameAr.set($event)" [placeholder]="app.t('مثال: إنستاباي / تحويل بنكي', 'e.g. InstaPay / Bank')" [class]="inputCls + ' py-1.5 text-xs'" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-[#64748B] mb-1">{{ app.t('الاسم بالإنجليزية', 'English Name') }}</label>
-              <input name="pmNameEn" [ngModel]="pmNameEn()" (ngModelChange)="pmNameEn.set($event)" [placeholder]="'InstaPay / Bank'" [class]="inputCls + ' py-1.5 text-xs'" />
-            </div>
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <div>
-              <label class="block text-[10px] font-bold text-[#64748B] mb-1">{{ app.t('النوع', 'Type') }}</label>
-              <select name="pmType" [ngModel]="pmType()" (ngModelChange)="pmType.set($event)" [class]="inputCls + ' py-1.5 text-xs'">
-                <option value="cash">{{ app.t('نقدي', 'Cash') }}</option>
-                <option value="card">{{ app.t('بطاقة بنكية', 'Card') }}</option>
-                <option value="wallet">{{ app.t('محفظة / تحويل', 'Wallet') }}</option>
-                <option value="credit">{{ app.t('آجل', 'Credit') }}</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-[#64748B] mb-1">{{ app.t('الرسوم %', 'Fee %') }}</label>
-              <input type="number" min="0" max="100" step="0.1" name="pmFee" [ngModel]="pmFee()" (ngModelChange)="pmFee.set($event)" [class]="inputCls + ' font-data py-1.5 text-xs'" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-[#64748B] mb-1">{{ app.t('الحساب', 'Account') }}</label>
-              <input name="pmAcc" [ngModel]="pmAccount()" (ngModelChange)="pmAccount.set($event)" [placeholder]="app.t('الخزينة', 'Treasury')" [class]="inputCls + ' py-1.5 text-xs'" />
-            </div>
-          </div>
-          <div class="flex items-center justify-end gap-2 pt-1">
-            <button type="button" (click)="pmManagerOpen.set(false)" [class]="btnSecondaryCls + ' text-xs py-1.5'">
-              {{ app.t('إغلاق', 'Close') }}
-            </button>
-            <button type="submit" [class]="btnPrimaryCls + ' text-xs py-1.5'">
-              <lucide-icon name="Save" [size]="14" />
-              <span>{{ pmEditId() ? app.t('حفظ التعديل', 'Save Changes') : app.t('إضافة الطريقة', 'Add Method') }}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </app-modal>
   `,
 })
 export class PosComponent {
@@ -1161,15 +1101,6 @@ export class PosComponent {
   readonly posReturnReason = signal('');
   readonly posReturnPin = signal('');
   readonly posReturnPinErr = signal('');
-
-  // Inline payment methods manager state
-  readonly pmManagerOpen = signal(false);
-  readonly pmEditId = signal<string | null>(null);
-  readonly pmNameAr = signal('');
-  readonly pmNameEn = signal('');
-  readonly pmType = signal<PaymentMethod['type']>('cash');
-  readonly pmFee = signal('0');
-  readonly pmAccount = signal('');
 
   // FEFO batch selector & alert banner state
   readonly batchModalProduct = signal<Product | null>(null);
@@ -1217,7 +1148,6 @@ export class PosComponent {
   readonly btnPrimaryCls = btnPrimaryCls;
   readonly btnSecondaryCls = btnSecondaryCls;
   readonly iconBtnDangerCls = iconBtnDangerCls;
-  readonly iconBtnEditCls = iconBtnEditCls;
   readonly inputCls = inputCls;
   readonly inputIconCls = inputIconCls;
 
@@ -1376,101 +1306,6 @@ export class PosComponent {
     if (!active.some((m) => m.id === this.paymentMethodId())) {
       this.paymentMethodId.set(active[0].id);
     }
-  }
-
-  openPmManager(): void {
-    this.resetPmForm();
-    this.pmManagerOpen.set(true);
-  }
-
-  resetPmForm(): void {
-    this.pmEditId.set(null);
-    this.pmNameAr.set('');
-    this.pmNameEn.set('');
-    this.pmType.set('wallet');
-    this.pmFee.set('0');
-    this.pmAccount.set('');
-  }
-
-  editPm(pm: PaymentMethod): void {
-    this.pmEditId.set(pm.id);
-    this.pmNameAr.set(pm.nameAr);
-    this.pmNameEn.set(pm.nameEn);
-    this.pmType.set(pm.type === 'insurance' ? 'credit' : pm.type);
-    this.pmFee.set(String(pm.feePercent));
-    this.pmAccount.set(pm.accountName);
-  }
-
-  togglePmActive(id: string): void {
-    const list = this.app.state().paymentMethods;
-    const target = list.find((m) => m.id === id);
-    if (!target) return;
-    const activeCount = list.filter((m) => m.active).length;
-    if (target.active && activeCount <= 1) {
-      this.app.notify(
-        this.app.t('يجب إبقاء طريقة دفع واحدة مفعلة على الأقل', 'At least one payment method must stay active'),
-        'warning'
-      );
-      return;
-    }
-    this.app.updateState(
-      (prev) => ({
-        ...prev,
-        paymentMethods: prev.paymentMethods.map((m) => (m.id === id ? { ...m, active: !m.active } : m)),
-      }),
-      { action: target.active ? 'تعطيل طريقة دفع' : 'تفعيل طريقة دفع', module: 'طرق الدفع', details: target.nameAr, severity: 'info' }
-    );
-    this.ensureValidPaymentMethod();
-  }
-
-  savePm(): void {
-    const nameAr = this.pmNameAr().trim();
-    if (!nameAr) return;
-    const id = this.pmEditId();
-    const payload = {
-      nameAr,
-      nameEn: this.pmNameEn().trim() || nameAr,
-      type: this.pmType(),
-      feePercent: Math.max(0, Number(this.pmFee()) || 0),
-      accountName: this.pmAccount().trim() || this.app.t('الخزينة الرئيسية', 'Main Treasury'),
-    };
-    const newId = id || uid('pm');
-    this.app.updateState(
-      (prev) => ({
-        ...prev,
-        paymentMethods: id
-          ? prev.paymentMethods.map((m) => (m.id === id ? { ...m, ...payload } : m))
-          : [...prev.paymentMethods, { id: newId, ...payload, active: true }],
-      }),
-      { action: id ? 'تعديل طريقة دفع' : 'إضافة طريقة دفع', module: 'طرق الدفع', details: nameAr, severity: 'info' }
-    );
-    if (!id) this.paymentMethodId.set(newId);
-    this.app.notify(
-      this.app.t(id ? 'تم تعديل طريقة الدفع' : 'تمت إضافة طريقة الدفع الجديدة', id ? 'Method updated' : 'Method added'),
-      'success'
-    );
-    this.resetPmForm();
-  }
-
-  deletePm(pm: PaymentMethod): void {
-    const list = this.app.state().paymentMethods;
-    if (list.length <= 1 || (pm.active && list.filter((m) => m.active).length <= 1)) {
-      this.app.notify(
-        this.app.t('لا يمكن حذف آخر طريقة دفع مفعلة', 'Cannot delete the last active payment method'),
-        'warning'
-      );
-      return;
-    }
-    this.app.updateState(
-      (prev) => ({
-        ...prev,
-        paymentMethods: prev.paymentMethods.filter((m) => m.id !== pm.id),
-      }),
-      { action: 'حذف طريقة دفع', module: 'طرق الدفع', details: pm.nameAr, severity: 'warning' }
-    );
-    if (this.pmEditId() === pm.id) this.resetPmForm();
-    this.ensureValidPaymentMethod();
-    this.app.notify(this.app.t(`تم حذف "${pm.nameAr}"`, `Deleted "${pm.nameEn}"`), 'info');
   }
 
   clearCart(): void {

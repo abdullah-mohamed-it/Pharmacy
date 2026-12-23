@@ -24,6 +24,7 @@ export class AppComponent implements OnDestroy {
     if (!btn) return;
     if (btn.disabled) return;
     if (btn.dataset['noSpinner'] === '1') return;
+    if (btn.closest('aside, nav, [data-no-spinner="1"]')) return;
     if (btn.closest('app-date-picker')) return;
 
     const text = (btn.innerText || btn.textContent || '').trim();
