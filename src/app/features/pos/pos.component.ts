@@ -569,32 +569,30 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                   </div>
 
                   <!-- Sleek Horizontal Discount Bar (F8) -->
-                  <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] px-3 py-2 flex items-center justify-between gap-2 shadow-xs">
-                    <div class="flex items-center gap-2 min-w-0">
+                  <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] px-3 py-2 flex items-center justify-between gap-2 shadow-xs overflow-hidden">
+                    <div class="flex items-center gap-2 shrink-0">
                       <div class="w-7 h-7 rounded-lg bg-[#FEF3C7] dark:bg-[#A14A05]/25 text-[#B45309] dark:text-[#FCD34D] flex items-center justify-center shrink-0">
                         <lucide-icon name="Percent" [size]="13" />
                       </div>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-1.5">
-                          <label class="text-[11.5px] font-extrabold text-[#1E293B] dark:text-[#E1E2ED] whitespace-nowrap">
-                            {{ app.t('الخصم', 'Discount') }}
-                          </label>
-                          <kbd class="px-1 py-0.2 rounded bg-[#F1F5F9] dark:bg-[#1D2230] border border-[#CBD5E1] dark:border-[#323747] font-data text-[9px] font-bold text-[#64748B]">F8</kbd>
-                        </div>
+                      <div class="flex items-center gap-1.5">
+                        <label class="text-[11.5px] font-extrabold text-[#1E293B] dark:text-[#E1E2ED] whitespace-nowrap">
+                          {{ app.t('الخصم', 'Discount') }}
+                        </label>
+                        <kbd class="px-1 py-0.5 rounded bg-[#F1F5F9] dark:bg-[#1D2230] border border-[#CBD5E1] dark:border-[#323747] font-data text-[9px] font-bold text-[#64748B]">F8</kbd>
                       </div>
                     </div>
 
                     <div class="flex items-center gap-1.5 shrink-0">
-                      <div class="inline-flex rounded-lg border border-[#CBD5E1] dark:border-[#323747] overflow-hidden bg-[#F8FAFC] dark:bg-[#0F131D] p-0.5">
+                      <div class="inline-flex rounded-lg border border-[#CBD5E1] dark:border-[#323747] overflow-hidden bg-[#F8FAFC] dark:bg-[#0F131D] p-0.5 shrink-0">
                         <button
                           type="button"
                           (click)="discountMode.set('amount')"
-                          [class]="discountMode() === 'amount' ? 'px-2 py-1 rounded-md text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer' : 'px-2 py-1 rounded-md text-[10px] font-bold text-[#64748B] cursor-pointer'"
+                          [class]="discountMode() === 'amount' ? 'px-2 py-1 rounded-md text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer whitespace-nowrap' : 'px-2 py-1 rounded-md text-[10px] font-bold text-[#64748B] cursor-pointer whitespace-nowrap'"
                         >{{ app.countryProfile().currencyAr }}</button>
                         <button
                           type="button"
                           (click)="discountMode.set('percent')"
-                          [class]="discountMode() === 'percent' ? 'px-2 py-1 rounded-md text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer' : 'px-2 py-1 rounded-md text-[10px] font-bold text-[#64748B] cursor-pointer'"
+                          [class]="discountMode() === 'percent' ? 'px-2 py-1 rounded-md text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer whitespace-nowrap' : 'px-2 py-1 rounded-md text-[10px] font-bold text-[#64748B] cursor-pointer whitespace-nowrap'"
                         >%</button>
                       </div>
                       <input
@@ -604,7 +602,7 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                         step="1"
                         [ngModel]="invoiceDiscount()"
                         (ngModelChange)="invoiceDiscount.set($event)"
-                        [class]="inputCls + ' w-24 text-center font-data tabular-nums py-1.5 px-2 text-sm font-extrabold'"
+                        class="w-20 shrink-0 rounded-lg border border-[#C3C6D7] dark:border-[#323747] bg-white dark:bg-[#0F131D] text-[#191B23] dark:text-[#E1E2ED] text-center font-data tabular-nums py-1.5 px-2 text-sm font-extrabold focus:outline-none focus:ring-2 focus:ring-[#0057D9]/25 focus:border-[#0057D9]"
                       />
                       @if (+invoiceDiscount() > 0) {
                         <button
@@ -621,10 +619,10 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
 
                   <!-- Clean Full-Width Cash Received Card -->
                   @if (isCashSelected()) {
-                    <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] px-3 py-2.5 space-y-2 shadow-xs">
+                    <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] px-3 py-2.5 space-y-2 shadow-xs overflow-hidden">
                       <div class="flex items-center justify-between gap-2">
-                        <label class="text-[11.5px] font-extrabold text-[#1E293B] dark:text-[#E1E2ED] flex items-center gap-1.5">
-                          <lucide-icon name="Banknote" [size]="14" class="text-[#0F7A43]" />
+                        <label class="text-[11.5px] font-extrabold text-[#1E293B] dark:text-[#E1E2ED] flex items-center gap-1.5 whitespace-nowrap">
+                          <lucide-icon name="Banknote" [size]="14" class="text-[#0F7A43] shrink-0" />
                           <span>{{ app.t('المبلغ المدفوع نقداً', 'Cash Received') }}</span>
                         </label>
                         @if (changeDue() > 0) {
@@ -633,38 +631,36 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                           </span>
                         }
                       </div>
-                      <div class="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
-                          [ngModel]="cashPaid()"
-                          (ngModelChange)="cashPaid.set($event)"
-                          [placeholder]="totals().grandTotal.toFixed(2)"
-                          [class]="inputCls + ' w-32 shrink-0 text-center font-data tabular-nums py-1.5 px-2 text-sm font-extrabold'"
-                        />
-                        <div class="flex-1 grid grid-cols-4 gap-1">
-                          <button
-                            type="button"
-                            (click)="cashPaid.set(totals().grandTotal.toFixed(2))"
-                            class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10px] font-bold cursor-pointer whitespace-nowrap transition-colors"
-                          >{{ app.t('بالضبط', 'Exact') }}</button>
-                          <button
-                            type="button"
-                            (click)="addCashPreset(50)"
-                            class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10px] font-data font-bold cursor-pointer transition-colors"
-                          >+50</button>
-                          <button
-                            type="button"
-                            (click)="addCashPreset(100)"
-                            class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10px] font-data font-bold cursor-pointer transition-colors"
-                          >+100</button>
-                          <button
-                            type="button"
-                            (click)="addCashPreset(200)"
-                            class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10px] font-data font-bold cursor-pointer transition-colors"
-                          >+200</button>
-                        </div>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        [ngModel]="cashPaid()"
+                        (ngModelChange)="cashPaid.set($event)"
+                        [placeholder]="totals().grandTotal.toFixed(2)"
+                        class="w-full rounded-lg border border-[#C3C6D7] dark:border-[#323747] bg-[#F8FAFC] dark:bg-[#0F131D] focus:bg-white text-[#191B23] dark:text-[#E1E2ED] text-center font-data tabular-nums py-1.5 px-3 text-base font-extrabold focus:outline-none focus:ring-2 focus:ring-[#0057D9]/25 focus:border-[#0057D9]"
+                      />
+                      <div class="grid grid-cols-4 gap-1.5">
+                        <button
+                          type="button"
+                          (click)="cashPaid.set(totals().grandTotal.toFixed(2))"
+                          class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10.5px] font-bold cursor-pointer whitespace-nowrap transition-colors"
+                        >{{ app.t('بالضبط', 'Exact') }}</button>
+                        <button
+                          type="button"
+                          (click)="addCashPreset(50)"
+                          class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10.5px] font-data font-bold cursor-pointer transition-colors"
+                        >+50</button>
+                        <button
+                          type="button"
+                          (click)="addCashPreset(100)"
+                          class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10.5px] font-data font-bold cursor-pointer transition-colors"
+                        >+100</button>
+                        <button
+                          type="button"
+                          (click)="addCashPreset(200)"
+                          class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] hover:text-[#0057D9] text-[10.5px] font-data font-bold cursor-pointer transition-colors"
+                        >+200</button>
                       </div>
                     </div>
                   }
@@ -1715,7 +1711,6 @@ export class PosComponent {
       this.sendEmail.set('');
       if (action === 'print') {
         this.receiptInvoice.set(inv);
-        this.printService.printThermalReceipt(inv);
       } else if (action === 'whatsapp') {
         this.receiptInvoice.set(inv);
         this.markSent(inv, 'whatsapp');

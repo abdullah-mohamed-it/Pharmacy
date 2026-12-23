@@ -121,6 +121,7 @@ export class AppStateService {
   private isSavingToCloud = false;
   private suppressNextPersist = false;
   private sessionToken: string | null = null;
+  private localFallbackSession = false;
   private pendingAudit: { action?: string; module?: string; details?: string } | null = null;
 
   readonly firebaseUserEmail = signal<string | null>(null);
@@ -234,7 +235,7 @@ export class AppStateService {
           void this.hydrateFromCloud(false);
         } else {
           this.firebaseUserEmail.set(null);
-          if (this.sessionToken) {
+          if (this.sessionToken || this.localFallbackSession) {
             return;
           }
           this.cloudHydrated = false;
@@ -312,7 +313,7 @@ export class AppStateService {
       this.stateSaveTimer = setTimeout(() => {
         this.stateSaveTimer = null;
         void this.pushStateToCloud(s);
-      }, 350);
+      }, 150);
     });
   }
 
@@ -941,6 +942,7 @@ export class AppStateService {
           user?: { id: string; name?: string; email?: string };
         };
         if (data.token && data.user?.id) {
+          this.localFallbackSession = false;
           this.sessionToken = data.token;
           await this.hydrateFromCloud(false);
           const users = this.state().users;
@@ -988,7 +990,7 @@ export class AppStateService {
         res.status === 501 ||
         !isJson
       ) {
-        const localRes = this.authenticateLocal(cleanId, false, password);
+        const localRes = this.authenticateLocal(cleanId, false, password, true);
         if (localRes.ok) {
           this.notify(
             this.t(
@@ -1006,7 +1008,7 @@ export class AppStateService {
         error: this.t('تعذر الاتصال بخادم تسجيل الدخول — حاول مرة أخرى', 'Could not reach login server — please try again'),
       };
     } catch {
-      const localRes = this.authenticateLocal(cleanId, false, password);
+      const localRes = this.authenticateLocal(cleanId, false, password, true);
       if (localRes.ok) {
         this.notify(
           this.t(
@@ -1025,13 +1027,14 @@ export class AppStateService {
     isRole = false,
     password?: string
   ): { ok: boolean; error?: string } {
-    return this.authenticateLocal(emailOrRole, isRole, password);
+    return this.authenticateLocal(emailOrRole, isRole, password, true);
   }
 
   private authenticateLocal(
     emailOrRole: string,
     isRole = false,
-    password?: string
+    password?: string,
+    markFallbackSession = false
   ): { ok: boolean; error?: string } {
     const users = this.state().users;
     const trimmed = emailOrRole.toLowerCase().trim();
@@ -1063,6 +1066,10 @@ export class AppStateService {
           error: this.t('كلمة المرور غير صحيحة', 'Incorrect password'),
         };
       }
+    }
+
+    if (markFallbackSession) {
+      this.localFallbackSession = true;
     }
 
     const nowLabel = `${this.t('اليوم', 'Today')} ${nowTimeHHMM()}`;
@@ -1193,6 +1200,7 @@ export class AppStateService {
   logout(): void {
     this.flushPendingSaves();
     this.sessionToken = null;
+    this.localFallbackSession = false;
     if (auth.currentUser) {
       void logOutFirebase();
     }

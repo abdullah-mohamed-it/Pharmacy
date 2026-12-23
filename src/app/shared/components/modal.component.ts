@@ -102,6 +102,10 @@ export class ModalComponent {
       const body = this.doc.body;
 
       // Move overlay directly under <body> so no ancestor transform/overflow can shift it off-center.
+      const preventNativeReload = (ev: Event) => {
+        ev.preventDefault();
+      };
+      el.addEventListener('submit', preventNativeReload, true);
       body.appendChild(el);
       if (openModalCount === 0) {
         previousBodyOverflow = body.style.overflow;
@@ -110,6 +114,7 @@ export class ModalComponent {
       openModalCount++;
 
       onCleanup(() => {
+        el.removeEventListener('submit', preventNativeReload, true);
         if (el.parentNode === body) {
           body.removeChild(el);
         }

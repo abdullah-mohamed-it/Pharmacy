@@ -108,38 +108,91 @@ import {
       </div>
 
       <app-modal [open]="open()" (closed)="open.set(false)" [title]="editingId() ? app.t('تعديل طريقة الدفع', 'Edit Method') : app.t('إضافة طريقة دفع', 'Add Method')" size="sm">
-        <form id="pm-f" (ngSubmit)="save()" class="space-y-3">
+        <form id="pm-f" novalidate (ngSubmit)="save()" class="space-y-3">
           <div>
-            <label class="block text-xs font-semibold mb-1">{{ app.t('الاسم بالعربية', 'Arabic Name') }}</label>
-            <input required name="nameAr" [ngModel]="nameAr()" (ngModelChange)="nameAr.set($event)" [class]="inputCls" />
+            <label class="block text-xs font-semibold mb-1">
+              {{ app.t('الاسم بالعربية', 'Arabic Name') }}
+              <span class="text-[#BA1A1A] ms-0.5">*</span>
+            </label>
+            <input
+              name="nameAr"
+              [ngModel]="nameAr()"
+              (ngModelChange)="nameAr.set($event); clearError('nameAr')"
+              [placeholder]="app.t('مثال: إنستاباي / تحويل بنكي', 'e.g. InstaPay / Bank Transfer')"
+              [class]="errors()['nameAr'] ? inputCls + ' border-[#BA1A1A] focus:border-[#BA1A1A] focus:ring-[#BA1A1A]/20' : inputCls"
+            />
+            @if (errors()['nameAr']) {
+              <p class="mt-1 text-[11px] font-semibold text-[#BA1A1A] dark:text-[#FFB4AB]">{{ errors()['nameAr'] }}</p>
+            }
           </div>
           <div>
             <label class="block text-xs font-semibold mb-1">{{ app.t('الاسم بالإنجليزية', 'English Name') }}</label>
-            <input name="nameEn" [ngModel]="nameEn()" (ngModelChange)="nameEn.set($event)" [class]="inputCls" />
+            <input
+              name="nameEn"
+              [ngModel]="nameEn()"
+              (ngModelChange)="nameEn.set($event)"
+              [placeholder]="'InstaPay / Bank Transfer'"
+              [class]="inputCls"
+            />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-semibold mb-1">{{ app.t('النوع', 'Type') }}</label>
-              <select name="type" [ngModel]="type()" (ngModelChange)="type.set($event)" [class]="inputCls">
+              <label class="block text-xs font-semibold mb-1">
+                {{ app.t('النوع', 'Type') }}
+                <span class="text-[#BA1A1A] ms-0.5">*</span>
+              </label>
+              <select
+                name="type"
+                [ngModel]="type()"
+                (ngModelChange)="type.set($event); clearError('type')"
+                [class]="errors()['type'] ? inputCls + ' border-[#BA1A1A]' : inputCls"
+              >
                 <option value="cash">{{ app.t('نقدي', 'Cash') }}</option>
                 <option value="card">{{ app.t('بطاقة بنكية', 'Card') }}</option>
                 <option value="wallet">{{ app.t('محفظة إلكترونية', 'Wallet') }}</option>
                 <option value="credit">{{ app.t('آجل', 'Credit') }}</option>
               </select>
+              @if (errors()['type']) {
+                <p class="mt-1 text-[11px] font-semibold text-[#BA1A1A] dark:text-[#FFB4AB]">{{ errors()['type'] }}</p>
+              }
             </div>
             <div>
               <label class="block text-xs font-semibold mb-1">{{ app.t('رسوم الخدمة %', 'Fee %') }}</label>
-              <input type="number" min="0" max="100" step="0.1" name="fee" [ngModel]="feePercent()" (ngModelChange)="feePercent.set($event)" [class]="inputCls + ' font-data'" />
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.1"
+                name="fee"
+                [ngModel]="feePercent()"
+                (ngModelChange)="feePercent.set($event); clearError('feePercent')"
+                [class]="errors()['feePercent'] ? inputCls + ' font-data border-[#BA1A1A] focus:border-[#BA1A1A] focus:ring-[#BA1A1A]/20' : inputCls + ' font-data'"
+              />
+              @if (errors()['feePercent']) {
+                <p class="mt-1 text-[11px] font-semibold text-[#BA1A1A] dark:text-[#FFB4AB]">{{ errors()['feePercent'] }}</p>
+              }
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold mb-1">{{ app.t('الحساب المرتبط', 'Linked Account') }}</label>
-            <input name="acc" [ngModel]="accountName()" (ngModelChange)="accountName.set($event)" [class]="inputCls" />
+            <label class="block text-xs font-semibold mb-1">
+              {{ app.t('الحساب المرتبط', 'Linked Account') }}
+              <span class="text-[#BA1A1A] ms-0.5">*</span>
+            </label>
+            <input
+              name="acc"
+              [ngModel]="accountName()"
+              (ngModelChange)="accountName.set($event); clearError('accountName')"
+              [placeholder]="app.t('مثال: الخزينة الرئيسية أو البنك الأهلي', 'e.g. Main Treasury or Bank')"
+              [class]="errors()['accountName'] ? inputCls + ' border-[#BA1A1A] focus:border-[#BA1A1A] focus:ring-[#BA1A1A]/20' : inputCls"
+            />
+            @if (errors()['accountName']) {
+              <p class="mt-1 text-[11px] font-semibold text-[#BA1A1A] dark:text-[#FFB4AB]">{{ errors()['accountName'] }}</p>
+            }
           </div>
         </form>
         <div footer class="flex items-center gap-2">
           <button type="button" (click)="open.set(false)" [class]="btnSecondaryCls">{{ app.t('إلغاء', 'Cancel') }}</button>
-          <button type="submit" form="pm-f" [class]="btnPrimaryCls">
+          <button type="button" (click)="save()" [class]="btnPrimaryCls">
             <lucide-icon name="Save" [size]="15" />
             <span>{{ app.t('حفظ', 'Save') }}</span>
           </button>
@@ -211,6 +264,7 @@ export class PaymentMethodsComponent {
   readonly type = signal<PaymentMethod['type']>('cash');
   readonly accountName = signal('');
   readonly feePercent = signal('0');
+  readonly errors = signal<Record<string, string>>({});
 
   readonly cardCls = cardCls;
   readonly inputCls = inputCls;
@@ -249,6 +303,15 @@ export class PaymentMethodsComponent {
     return this.app.t(map[type][0], map[type][1]);
   }
 
+  clearError(field: string): void {
+    if (!this.errors()[field]) return;
+    this.errors.update((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
   openAdd(): void {
     this.editingId.set(null);
     this.nameAr.set('');
@@ -256,6 +319,7 @@ export class PaymentMethodsComponent {
     this.type.set('cash');
     this.accountName.set('');
     this.feePercent.set('0');
+    this.errors.set({});
     this.open.set(true);
   }
 
@@ -266,6 +330,7 @@ export class PaymentMethodsComponent {
     this.type.set(pm.type);
     this.accountName.set(pm.accountName);
     this.feePercent.set(String(pm.feePercent));
+    this.errors.set({});
     this.open.set(true);
   }
 
@@ -277,14 +342,36 @@ export class PaymentMethodsComponent {
   }
 
   save(): void {
-    if (!this.nameAr().trim()) return;
+    const nextErrors: Record<string, string> = {};
+    const cleanNameAr = this.nameAr().trim();
+    const cleanAccount = this.accountName().trim();
+    const feeVal = Number(this.feePercent());
+
+    if (!cleanNameAr) {
+      nextErrors['nameAr'] = this.app.t('يرجى إدخال اسم طريقة الدفع بالعربية', 'Please enter the Arabic name');
+    }
+    if (!this.type()) {
+      nextErrors['type'] = this.app.t('يرجى اختيار نوع طريقة الدفع', 'Please select a payment type');
+    }
+    if (!cleanAccount) {
+      nextErrors['accountName'] = this.app.t('يرجى إدخال الحساب المرتبط (مثال: الخزينة الرئيسية)', 'Please enter the linked account');
+    }
+    if (!Number.isFinite(feeVal) || feeVal < 0 || feeVal > 100) {
+      nextErrors['feePercent'] = this.app.t('رسوم الخدمة يجب أن تكون بين 0 و 100%', 'Fee must be between 0 and 100%');
+    }
+
+    this.errors.set(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
+
     const id = this.editingId();
     const payload = {
-      nameAr: this.nameAr().trim(),
-      nameEn: this.nameEn().trim() || this.nameAr().trim(),
+      nameAr: cleanNameAr,
+      nameEn: this.nameEn().trim() || cleanNameAr,
       type: this.type(),
-      accountName: this.accountName().trim() || this.app.t('الخزينة الرئيسية', 'Main Treasury'),
-      feePercent: Math.max(0, Number(this.feePercent()) || 0),
+      accountName: cleanAccount,
+      feePercent: Math.max(0, feeVal),
     };
     this.app.updateState(
       (prev) => ({
