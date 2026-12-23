@@ -3,6 +3,7 @@ import express, { type Request, type Response } from 'express';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureDatabaseSchema } from './src/db/index.ts';
 import {
   getOrCreateUser,
   getRecentAudit,
@@ -291,4 +292,13 @@ if (existsSync(distDir)) {
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`ARTech Pharmacy server listening on http://0.0.0.0:${PORT}`);
+  if (process.env['AUTO_MIGRATE'] === 'true') {
+    ensureDatabaseSchema()
+      .then(() => {
+        console.log('Database schema verified.');
+      })
+      .catch((err) => {
+        console.error('Database auto-migrate failed (will retry on manual push or next restart):', err);
+      });
+  }
 });

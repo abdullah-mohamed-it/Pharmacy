@@ -1,0 +1,16 @@
+node_modules
+dist
+.angular
+.git
+.gitignore
+.aistudio
+coverage
+*.log
+.env
+.env.*
+!.env.example
+!deploy/dokploy.env.example
+docker-compose.yml
+Dockerfile
+README.md
+deploy/README-*.md
