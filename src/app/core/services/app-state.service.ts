@@ -8,6 +8,9 @@ import {
   BackupSnapshot,
   BrandLogosConfig,
   CountryCode,
+  Customer,
+  EmployeePayrollRecord,
+  FixedAssetRecord,
   HeldCart,
   InvoiceItem,
   InvoiceMessagingConfig,
@@ -16,12 +19,16 @@ import {
   LicenseClient,
   LicenseHistoryEntry,
   NavIntent,
+  OtherRevenueRecord,
   PharmacyState,
+  PrintTemplatesConfig,
   Product,
+  ProductBatch,
   PurchaseInvoice,
   SaleInvoice,
   ShiftSession,
   StoreSettings,
+  Supplier,
   ThemeMode,
   ToastMessage,
   ViewId,
@@ -52,9 +59,12 @@ import {
   defaultVendorClients,
   verifySignedKey,
 } from '../../shared/utils/license';
+import { DEFAULT_PRINT_TEMPLATES, mergePrintTemplates } from '../../shared/utils/print-templates';
+import { findOlderAvailableBatch, getProductBatches } from '../../shared/utils/fefo';
 
 const STORAGE_KEY = 'artech_pharmacy_db_v1';
 const UI_KEY = 'artech_pharmacy_ui_v1';
+const SESSION_KEY = 'artech_pharmacy_session_uid_v1';
 
 interface UiPrefs {
   lang: Language;
@@ -157,6 +167,15 @@ export class AppStateService {
     const val = Number(this.state().storeSettings?.licenseWarningDays);
     return Number.isFinite(val) && val > 0 ? val : 30;
   });
+
+  readonly printTemplates = computed<PrintTemplatesConfig>(() =>
+    mergePrintTemplates(this.state().printTemplates)
+  );
+
+  readonly enforceFefo = computed<boolean>(() => this.state().storeSettings?.enforceFefo !== false);
+  readonly otherRevenues = computed<OtherRevenueRecord[]>(() => this.state().otherRevenues || []);
+  readonly payrolls = computed<EmployeePayrollRecord[]>(() => this.state().payrolls || []);
+  readonly fixedAssets = computed<FixedAssetRecord[]>(() => this.state().fixedAssets || []);
 
   readonly licenseDaysLeft = computed<number>(() => daysUntilISO(this.licenseState().expiryDate));
   readonly isLicenseExpired = computed<boolean>(
@@ -390,6 +409,96 @@ export class AppStateService {
             admin: [...adminPerms, 'activation'],
           };
         }
+        merged.printTemplates = mergePrintTemplates(merged.printTemplates);
+        if (!merged.menuItems.some((m) => m.viewId === 'print-templates')) {
+          merged.menuItems = [
+            ...merged.menuItems,
+            {
+              id: 'mi-settings-print-templates',
+              viewId: 'print-templates',
+              groupId: 'settings',
+              labelAr: 'قوالب الطباعة والتقارير',
+              labelEn: 'Print & Report Templates',
+              icon: 'Printer',
+              routePath: 'Settings/PrintTemplates',
+              order: 7,
+              visible: true,
+            },
+          ];
+        }
+        const adminPerms2 = merged.rolePermissions?.['admin'];
+        if (Array.isArray(adminPerms2) && !adminPerms2.includes('print-templates')) {
+          merged.rolePermissions = {
+            ...merged.rolePermissions,
+            admin: [...adminPerms2, 'print-templates'],
+          };
+        }
+        if (merged.storeSettings.enforceFefo === undefined) {
+          merged.storeSettings = { ...merged.storeSettings, enforceFefo: true };
+        }
+        if (!Array.isArray(merged.otherRevenues)) {
+          merged.otherRevenues = INITIAL_PHARMACY_STATE.otherRevenues || [];
+        }
+        if (!Array.isArray(merged.payrolls)) {
+          merged.payrolls = INITIAL_PHARMACY_STATE.payrolls || [];
+        }
+        if (!Array.isArray(merged.fixedAssets)) {
+          merged.fixedAssets = INITIAL_PHARMACY_STATE.fixedAssets || [];
+        }
+        // Backfill sample multi-batch products for FEFO testing if user has unmodified legacy single-batch seed
+        merged.products = (merged.products || []).map((p) => {
+          if (Array.isArray(p.batches) && p.batches.length > 0) return p;
+          const seedMatch = INITIAL_PHARMACY_STATE.products.find((sp) => sp.id === p.id && sp.batches && sp.batches.length > 1);
+          if (seedMatch && seedMatch.stock === p.stock) {
+            return { ...p, batches: seedMatch.batches, batchNumber: seedMatch.batchNumber, expiryDate: seedMatch.expiryDate };
+          }
+          return p;
+        });
+        // Migrate menu group label for Finance & Accounting and ensure new items exist
+        merged.menuGroups = (merged.menuGroups || []).map((g) =>
+          g.id === 'expenses' ? { ...g, labelAr: 'المالية والحسابات', labelEn: 'Finance & Accounting' } : g
+        );
+        if (!merged.menuItems.some((m) => m.viewId === 'accounting')) {
+          merged.menuItems = [
+            ...merged.menuItems,
+            {
+              id: 'mi-expenses-accounting',
+              viewId: 'accounting',
+              groupId: 'expenses',
+              labelAr: 'الحسابات والأرباح',
+              labelEn: 'Accounting & P&L',
+              icon: 'Scale',
+              routePath: 'Finance/Accounting',
+              order: 0,
+              visible: true,
+            },
+          ];
+        }
+        if (!merged.menuItems.some((m) => m.viewId === 'data-import')) {
+          merged.menuItems = [
+            ...merged.menuItems,
+            {
+              id: 'mi-settings-data-import',
+              viewId: 'data-import',
+              groupId: 'settings',
+              labelAr: 'استيراد البيانات ونقل الأصناف',
+              labelEn: 'Data Import & Migration',
+              icon: 'FileSpreadsheet',
+              routePath: 'Settings/DataImport',
+              order: 7,
+              visible: true,
+            },
+          ];
+        }
+        const adminPerms3 = merged.rolePermissions?.['admin'];
+        if (Array.isArray(adminPerms3)) {
+          const extras: ViewId[] = [];
+          if (!adminPerms3.includes('accounting')) extras.push('accounting');
+          if (!adminPerms3.includes('data-import')) extras.push('data-import');
+          if (extras.length > 0) {
+            merged.rolePermissions = { ...merged.rolePermissions, admin: [...adminPerms3, ...extras] };
+          }
+        }
         // Migrate old Vite /src/assets/ paths smoothly to Angular assets/
         const bg = merged.storeSettings?.loginBgImage;
         if (bg && (bg.includes('pharmacy_login_bg_1797762198108.jpg') || bg.startsWith('/src/assets/'))) {
@@ -437,6 +546,12 @@ export class AppStateService {
   }
 
   private loadUiPrefs(): UiPrefs {
+    let sessionUid: string | null = null;
+    try {
+      sessionUid = sessionStorage.getItem(SESSION_KEY) || null;
+    } catch {
+      sessionUid = null;
+    }
     try {
       const raw = localStorage.getItem(UI_KEY);
       if (raw) {
@@ -444,14 +559,15 @@ export class AppStateService {
         return {
           lang: parsed.lang === 'en' ? 'en' : 'ar',
           theme: parsed.theme === 'dark' ? 'dark' : 'light',
-          loggedInUserId: parsed.loggedInUserId !== undefined ? parsed.loggedInUserId : 'u-1',
+          // Always require Login screen first when opening a fresh browser tab/session
+          loggedInUserId: sessionUid,
           readNotificationIds: Array.isArray(parsed.readNotificationIds) ? parsed.readNotificationIds : [],
         };
       }
     } catch {
       // Fallback defaults
     }
-    return { lang: 'ar', theme: 'light', loggedInUserId: 'u-1', readNotificationIds: [] };
+    return { lang: 'ar', theme: 'light', loggedInUserId: sessionUid, readNotificationIds: [] };
   }
 
   t(ar: string, en: string): string {
@@ -569,6 +685,11 @@ export class AppStateService {
       ...prev,
       users: prev.users.map((u) => (u.id === user.id ? { ...u, lastLogin: nowLabel } : u)),
     }));
+    try {
+      sessionStorage.setItem(SESSION_KEY, user.id);
+    } catch {
+      // Ignore storage restrictions
+    }
     this.ui.update((prev) => ({ ...prev, loggedInUserId: user.id }));
     this.router.navigate(['/dashboard']);
     this.notify(this.t(`مرحباً، ${user.name}`, `Welcome, ${user.name}`), 'success');
@@ -685,6 +806,11 @@ export class AppStateService {
   }
 
   logout(): void {
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Ignore storage restrictions
+    }
     this.ui.update((prev) => ({ ...prev, loggedInUserId: null }));
     this.router.navigate(['/login']);
     this.notify(this.t('تم تسجيل الخروج بنجاح', 'Signed out successfully'), 'info');
@@ -721,6 +847,37 @@ export class AppStateService {
   completeSale(input: CompleteSaleInput): SaleInvoice | null {
     if (input.items.length === 0) return null;
     const s = this.state();
+
+    // Enforce FEFO (First Expired, First Out) at checkout when enabled
+    if (s.storeSettings?.enforceFefo !== false) {
+      for (const it of input.items) {
+        const product = s.products.find((p) => p.id === it.productId);
+        if (!product || !it.expiryDate) continue;
+        // Count quantities allocated to older batches in this same cart
+        const usedByBatch: Record<string, number> = {};
+        for (const row of input.items) {
+          if (row.productId === it.productId && row.batchId) {
+            usedByBatch[row.batchId] = (usedByBatch[row.batchId] || 0) + row.qty;
+          }
+        }
+        const older = findOlderAvailableBatch(
+          product,
+          { id: it.batchId, batchNumber: it.batchNumber, expiryDate: it.expiryDate },
+          usedByBatch
+        );
+        if (older) {
+          this.notify(
+            this.t(
+              `تم إيقاف البيع: الصنف "${product.nameAr}" لديه تشغيلة أقدم (${older.batchNumber} — صلاحية ${older.expiryDate}، متاح ${older.qty}) يجب بيعها أولاً قبل ${it.expiryDate}.`,
+              `Sale blocked: "${product.nameEn}" has an older batch (${older.batchNumber} — exp ${older.expiryDate}, qty ${older.qty}) that must be sold first.`
+            ),
+            'error'
+          );
+          return null;
+        }
+      }
+    }
+
     const customer = s.customers.find((c) => c.id === input.customerId) || s.customers[0];
     const pm = s.paymentMethods.find((p) => p.id === input.paymentMethodId) || s.paymentMethods[0];
     const subtotal = input.items.reduce((sum, it) => sum + it.unitPrice * it.qty - it.discount, 0);
@@ -764,8 +921,54 @@ export class AppStateService {
     this.updateState(
       (prev) => {
         const updatedProducts = prev.products.map((p) => {
-          const sold = input.items.find((it) => it.productId === p.id);
-          return sold ? { ...p, stock: Math.max(0, p.stock - sold.qty) } : p;
+          const soldLines = input.items.filter((it) => it.productId === p.id);
+          if (soldLines.length === 0) return p;
+
+          const totalSold = soldLines.reduce((sum, it) => sum + it.qty, 0);
+          if (Array.isArray(p.batches) && p.batches.length > 0) {
+            const batches = p.batches.map((b) => ({ ...b })).sort((a, b) => (a.expiryDate || '9999-12-31').localeCompare(b.expiryDate || '9999-12-31'));
+            for (const line of soldLines) {
+              let rem = line.qty;
+              // Deduct from explicit batch first
+              if (line.batchId) {
+                const match = batches.find((b) => b.id === line.batchId);
+                if (match && match.qty > 0) {
+                  const take = Math.min(match.qty, rem);
+                  match.qty -= take;
+                  rem -= take;
+                }
+              } else if (line.batchNumber) {
+                const match = batches.find((b) => b.batchNumber === line.batchNumber && b.qty > 0);
+                if (match) {
+                  const take = Math.min(match.qty, rem);
+                  match.qty -= take;
+                  rem -= take;
+                }
+              }
+              // Spill over in FEFO order if any qty remains
+              for (const b of batches) {
+                if (rem <= 0) break;
+                if (b.qty > 0) {
+                  const take = Math.min(b.qty, rem);
+                  b.qty -= take;
+                  rem -= take;
+                }
+              }
+            }
+            const totalRemaining = batches.reduce((sum, b) => sum + Math.max(0, b.qty), 0);
+            const activeBatches = batches.filter((b) => b.qty > 0);
+            const lead = activeBatches[0] || batches[0];
+            return {
+              ...p,
+              stock: totalRemaining,
+              batches,
+              batchNumber: lead?.batchNumber || p.batchNumber,
+              expiryDate: lead?.expiryDate || p.expiryDate,
+              productionDate: lead?.productionDate || p.productionDate,
+            };
+          }
+
+          return { ...p, stock: Math.max(0, p.stock - totalSold) };
         });
 
         const updatedCustomers = prev.customers.map((c) => {
@@ -880,17 +1083,41 @@ export class AppStateService {
     this.updateState(
       (prev) => {
         const updatedProducts = prev.products.map((p) => {
-          const added = input.items.find((it) => it.productId === p.id);
-          return added
-            ? {
-                ...p,
-                stock: p.stock + added.qty,
-                buyPrice: added.unitCost,
-                batchNumber: added.batchNumber || p.batchNumber,
-                productionDate: added.productionDate || p.productionDate,
-                expiryDate: added.expiryDate || p.expiryDate,
-              }
-            : p;
+          const addedLines = input.items.filter((it) => it.productId === p.id);
+          if (addedLines.length === 0) return p;
+
+          const existingBatches: ProductBatch[] = getProductBatches(p).map((b) => ({ ...b }));
+          let lastCost = p.buyPrice;
+          for (const added of addedLines) {
+            lastCost = added.unitCost;
+            const lot = (added.batchNumber || p.batchNumber || 'LOT-NEW').trim();
+            const exp = (added.expiryDate || p.expiryDate || '2028-12-31').trim();
+            const matchIdx = existingBatches.findIndex((b) => b.batchNumber === lot && b.expiryDate === exp);
+            if (matchIdx >= 0) {
+              existingBatches[matchIdx].qty += added.qty;
+              if (added.productionDate) existingBatches[matchIdx].productionDate = added.productionDate;
+            } else {
+              existingBatches.push({
+                id: uid('bt'),
+                batchNumber: lot,
+                qty: added.qty,
+                productionDate: added.productionDate || '',
+                expiryDate: exp,
+              });
+            }
+          }
+          existingBatches.sort((a, b) => (a.expiryDate || '9999-12-31').localeCompare(b.expiryDate || '9999-12-31'));
+          const totalStock = existingBatches.reduce((sum, b) => sum + Math.max(0, b.qty), 0);
+          const lead = existingBatches.find((b) => b.qty > 0) || existingBatches[0];
+          return {
+            ...p,
+            stock: totalStock,
+            buyPrice: lastCost,
+            batches: existingBatches,
+            batchNumber: lead?.batchNumber || p.batchNumber,
+            productionDate: lead?.productionDate || p.productionDate,
+            expiryDate: lead?.expiryDate || p.expiryDate,
+          };
         });
         const remaining = totalCost - paid;
         const updatedSuppliers = prev.suppliers.map((sup) =>
@@ -2098,5 +2325,466 @@ export class AppStateService {
       }
     );
     this.notify(this.t('تم تحديث حالة الترخيص', 'License status updated'), 'success');
+  }
+
+  updatePrintTemplates(next: PrintTemplatesConfig): void {
+    const merged = mergePrintTemplates(next);
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        printTemplates: merged,
+        storeSettings: {
+          ...prev.storeSettings,
+          receiptFooterAr: merged.thermal.footerAr,
+          receiptFooterEn: merged.thermal.footerEn,
+        },
+      }),
+      {
+        action: 'تحديث قوالب الطباعة والتقارير',
+        module: 'قوالب الطباعة والتقارير',
+        details: `Thermal ${merged.thermal.paperWidth} · A4 ${merged.a4Invoice.accentColor}`,
+        severity: 'success',
+      }
+    );
+    this.notify(
+      this.t('تم حفظ وتطبيق تعديلات الطباعة والتقارير على الموقع بالكامل', 'Print & report templates saved and applied site-wide'),
+      'success'
+    );
+  }
+
+  resetPrintTemplates(): void {
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        printTemplates: mergePrintTemplates(DEFAULT_PRINT_TEMPLATES),
+      }),
+      {
+        action: 'استعادة قوالب الطباعة الافتراضية',
+        module: 'قوالب الطباعة والتقارير',
+        details: 'Reset to defaults',
+        severity: 'info',
+      }
+    );
+    this.notify(this.t('تمت استعادة الإعدادات الافتراضية للطباعة والتقارير', 'Default print templates restored'), 'info');
+  }
+
+  // ===== Simple Accounting: Other Revenues, Payroll & Fixed Assets / Depreciation =====
+  upsertOtherRevenue(entry: Omit<OtherRevenueRecord, 'id' | 'number' | 'createdBy'> & { id?: string }): void {
+    const isEdit = Boolean(entry.id);
+    const userName = this.currentUser()?.name || 'د. أحمد المنصور';
+    this.updateState(
+      (prev) => {
+        const list = prev.otherRevenues || [];
+        if (isEdit) {
+          return {
+            ...prev,
+            otherRevenues: list.map((r) => (r.id === entry.id ? { ...r, ...entry, id: r.id } : r)),
+          };
+        }
+        const newRec: OtherRevenueRecord = {
+          id: uid('rev'),
+          number: `REV-${101 + list.length}`,
+          date: entry.date,
+          category: entry.category,
+          description: entry.description,
+          amount: entry.amount,
+          paymentMethod: entry.paymentMethod,
+          notes: entry.notes,
+          createdBy: userName,
+        };
+        const newBalance = prev.treasuryBalance + entry.amount;
+        return {
+          ...prev,
+          otherRevenues: [newRec, ...list],
+          treasuryBalance: newBalance,
+          treasury: [
+            {
+              id: uid('tr'),
+              number: `TR-${4413 + prev.treasury.length}`,
+              date: entry.date || todayISO(),
+              time: nowTimeHHMM(),
+              type: 'in',
+              description: `إيراد إضافي (${entry.category}): ${entry.description}`,
+              amount: entry.amount,
+              balanceAfter: newBalance,
+              source: 'إيرادات أخرى',
+              createdBy: userName,
+            },
+            ...prev.treasury,
+          ],
+        };
+      },
+      {
+        action: isEdit ? 'تعديل إيراد إضافي' : 'تسجيل إيراد إضافي',
+        module: 'الحسابات والأرباح',
+        details: `${entry.category}: ${entry.description} (${entry.amount.toFixed(2)})`,
+        severity: 'success',
+      }
+    );
+    this.notify(this.t(isEdit ? 'تم تحديث الإيراد' : 'تم تسجيل الإيراد الإضافي بنجاح', isEdit ? 'Revenue updated' : 'Revenue recorded'), 'success');
+  }
+
+  deleteOtherRevenue(id: string): void {
+    const target = (this.state().otherRevenues || []).find((r) => r.id === id);
+    if (!target) return;
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        otherRevenues: (prev.otherRevenues || []).filter((r) => r.id !== id),
+      }),
+      { action: 'حذف إيراد إضافي', module: 'الحسابات والأرباح', details: `${target.number} — ${target.description}`, severity: 'warning' }
+    );
+    this.notify(this.t('تم حذف الإيراد', 'Revenue deleted'), 'info');
+  }
+
+  upsertPayroll(entry: Omit<EmployeePayrollRecord, 'id' | 'netSalary' | 'createdBy'> & { id?: string }): void {
+    const isEdit = Boolean(entry.id);
+    const userName = this.currentUser()?.name || 'د. أحمد المنصور';
+    const netSalary = Math.max(0, Number(entry.baseSalary) + Number(entry.bonuses || 0) - Number(entry.deductions || 0));
+    this.updateState(
+      (prev) => {
+        const list = prev.payrolls || [];
+        if (isEdit) {
+          return {
+            ...prev,
+            payrolls: list.map((p) => (p.id === entry.id ? { ...p, ...entry, netSalary, id: p.id } : p)),
+          };
+        }
+        return {
+          ...prev,
+          payrolls: [
+            {
+              id: uid('pay'),
+              ...entry,
+              netSalary,
+              createdBy: userName,
+            },
+            ...list,
+          ],
+        };
+      },
+      {
+        action: isEdit ? 'تعديل راتب موظف' : 'إضافة راتب موظف',
+        module: 'الحسابات والأرباح',
+        details: `${entry.employeeName} — ${entry.month} (${netSalary.toFixed(2)})`,
+        severity: 'info',
+      }
+    );
+    this.notify(this.t(isEdit ? 'تم تحديث بيانات الراتب' : 'تمت إضافة سجل الراتب', isEdit ? 'Payroll updated' : 'Payroll added'), 'success');
+  }
+
+  markPayrollPaid(id: string): void {
+    const target = (this.state().payrolls || []).find((p) => p.id === id);
+    if (!target || target.status === 'paid') return;
+    const userName = this.currentUser()?.name || 'د. أحمد المنصور';
+    this.updateState(
+      (prev) => {
+        const newBalance = prev.treasuryBalance - target.netSalary;
+        return {
+          ...prev,
+          payrolls: (prev.payrolls || []).map((p) =>
+            p.id === id ? { ...p, status: 'paid' as const, paidDate: todayISO() } : p
+          ),
+          treasuryBalance: newBalance,
+          treasury: [
+            {
+              id: uid('tr'),
+              number: `TR-${4413 + prev.treasury.length}`,
+              date: todayISO(),
+              time: nowTimeHHMM(),
+              type: 'out',
+              description: `صرف راتب ${target.employeeName} — شهر ${target.month}`,
+              amount: target.netSalary,
+              balanceAfter: newBalance,
+              source: 'رواتب الموظفين',
+              createdBy: userName,
+            },
+            ...prev.treasury,
+          ],
+        };
+      },
+      { action: 'صرف راتب موظف', module: 'الحسابات والأرباح', details: `${target.employeeName} (${target.netSalary.toFixed(2)})`, severity: 'warning' }
+    );
+    this.notify(this.t(`تم صرف راتب ${target.employeeName} وخصمه من الخزينة`, 'Payroll marked as paid'), 'success');
+  }
+
+  deletePayroll(id: string): void {
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        payrolls: (prev.payrolls || []).filter((p) => p.id !== id),
+      }),
+      { action: 'حذف سجل راتب', module: 'الحسابات والأرباح', details: id, severity: 'warning' }
+    );
+    this.notify(this.t('تم حذف سجل الراتب', 'Payroll record deleted'), 'info');
+  }
+
+  upsertFixedAsset(asset: Omit<FixedAssetRecord, 'id'> & { id?: string }): void {
+    const isEdit = Boolean(asset.id);
+    this.updateState(
+      (prev) => {
+        const list = prev.fixedAssets || [];
+        if (isEdit) {
+          return { ...prev, fixedAssets: list.map((a) => (a.id === asset.id ? { ...asset, id: a.id } : a)) };
+        }
+        return { ...prev, fixedAssets: [{ ...asset, id: uid('ast') }, ...list] };
+      },
+      { action: isEdit ? 'تعديل أصل ثابت' : 'إضافة أصل ثابت', module: 'الحسابات والأرباح', details: `${asset.name} (${asset.purchaseCost})`, severity: 'info' }
+    );
+    this.notify(this.t(isEdit ? 'تم تحديث بيانات الأصل' : 'تمت إضافة الأصل الثابت وحساب إهلاكه الشهري', isEdit ? 'Asset updated' : 'Asset added'), 'success');
+  }
+
+  deleteFixedAsset(id: string): void {
+    this.updateState(
+      (prev) => ({ ...prev, fixedAssets: (prev.fixedAssets || []).filter((a) => a.id !== id) }),
+      { action: 'حذف أصل ثابت', module: 'الحسابات والأرباح', details: id, severity: 'warning' }
+    );
+    this.notify(this.t('تم حذف الأصل الثابت', 'Asset deleted'), 'info');
+  }
+
+  // ===== Bulk Data Import / Migration from Legacy Pharmacy Systems =====
+  bulkImportProducts(
+    rows: Array<{
+      barcode: string;
+      nameAr: string;
+      nameEn?: string;
+      categoryName?: string;
+      shelfName?: string;
+      activeIngredient?: string;
+      buyPrice: number;
+      sellPrice: number;
+      stock: number;
+      minStock?: number;
+      batchNumber?: string;
+      productionDate?: string;
+      expiryDate?: string;
+      manufacturer?: string;
+    }>,
+    duplicateMode: 'add_batch' | 'update' | 'skip' = 'add_batch'
+  ): { added: number; updated: number; batchesAdded: number; skipped: number } {
+    let added = 0;
+    let updated = 0;
+    let batchesAdded = 0;
+    let skipped = 0;
+
+    this.updateState(
+      (prev) => {
+        const cats = [...prev.categories];
+        const shelves = [...prev.shelves];
+        const ings = [...prev.activeIngredients];
+        const products = [...prev.products];
+        const defaultUnitId = prev.units[0]?.id || 'u-box';
+        const defaultTaxId = prev.taxTypes[0]?.id || 'tax-0';
+
+        const resolveCategory = (name?: string): string => {
+          const clean = (name || '').trim();
+          if (!clean) return cats[0]?.id || 'cat-pain';
+          const hit = cats.find((c) => c.nameAr.toLowerCase() === clean.toLowerCase() || c.nameEn.toLowerCase() === clean.toLowerCase());
+          if (hit) return hit.id;
+          const newCat = { id: uid('cat'), code: `CAT-${String(cats.length + 1).padStart(2, '0')}`, nameAr: clean, nameEn: clean, taxRate: 0, active: true };
+          cats.push(newCat);
+          return newCat.id;
+        };
+
+        const resolveShelf = (name?: string): string => {
+          const clean = (name || '').trim();
+          if (!clean) return shelves[0]?.id || 'sh-a1';
+          const hit = shelves.find((s) => s.nameAr.toLowerCase() === clean.toLowerCase() || s.code.toLowerCase() === clean.toLowerCase());
+          if (hit) return hit.id;
+          const newShelf = { id: uid('sh'), code: `SH-${shelves.length + 1}`, nameAr: clean, nameEn: clean, location: 'مستورد', capacity: 60, active: true };
+          shelves.push(newShelf);
+          return newShelf.id;
+        };
+
+        const resolveIngredient = (name?: string): string => {
+          const clean = (name || '').trim();
+          if (!clean) return ings[0]?.id || 'ing-1';
+          const hit = ings.find((i) => i.name.toLowerCase() === clean.toLowerCase());
+          if (hit) return hit.id;
+          const newIng = { id: uid('ing'), name: clean, therapeuticClass: 'مستورد', pregnancyCategory: 'N/A' as const, alternativesCount: 0, active: true };
+          ings.push(newIng);
+          return newIng.id;
+        };
+
+        for (const r of rows) {
+          const bc = (r.barcode || '').trim();
+          const nameAr = (r.nameAr || '').trim();
+          if (!nameAr) {
+            skipped++;
+            continue;
+          }
+          const lot = (r.batchNumber || `IMP-${todayISO().replace(/-/g, '')}`).trim();
+          const exp = (r.expiryDate || '2028-12-31').trim();
+          const mfg = (r.productionDate || '').trim();
+          const qty = Math.max(0, Number(r.stock) || 0);
+          const existingIdx = bc
+            ? products.findIndex((p) => p.barcode.toLowerCase() === bc.toLowerCase())
+            : products.findIndex((p) => p.nameAr.toLowerCase() === nameAr.toLowerCase());
+
+          if (existingIdx >= 0) {
+            if (duplicateMode === 'skip') {
+              skipped++;
+              continue;
+            }
+            const cur = products[existingIdx];
+            if (duplicateMode === 'add_batch') {
+              const curBatches = getProductBatches(cur).map((b) => ({ ...b }));
+              const matchB = curBatches.find((b) => b.batchNumber === lot && b.expiryDate === exp);
+              if (matchB) {
+                matchB.qty += qty;
+              } else {
+                curBatches.push({ id: uid('bt'), batchNumber: lot, qty, productionDate: mfg, expiryDate: exp });
+                batchesAdded++;
+              }
+              curBatches.sort((a, b) => (a.expiryDate || '9999-12-31').localeCompare(b.expiryDate || '9999-12-31'));
+              const totalStock = curBatches.reduce((sum, b) => sum + b.qty, 0);
+              const lead = curBatches.find((b) => b.qty > 0) || curBatches[0];
+              products[existingIdx] = {
+                ...cur,
+                stock: totalStock,
+                buyPrice: r.buyPrice > 0 ? r.buyPrice : cur.buyPrice,
+                sellPrice: r.sellPrice > 0 ? r.sellPrice : cur.sellPrice,
+                batches: curBatches,
+                batchNumber: lead?.batchNumber || cur.batchNumber,
+                expiryDate: lead?.expiryDate || cur.expiryDate,
+              };
+              updated++;
+            } else {
+              products[existingIdx] = {
+                ...cur,
+                nameAr,
+                nameEn: r.nameEn?.trim() || cur.nameEn,
+                buyPrice: r.buyPrice > 0 ? r.buyPrice : cur.buyPrice,
+                sellPrice: r.sellPrice > 0 ? r.sellPrice : cur.sellPrice,
+                stock: qty,
+                minStock: r.minStock ?? cur.minStock,
+                batchNumber: lot,
+                productionDate: mfg || cur.productionDate,
+                expiryDate: exp,
+                manufacturer: r.manufacturer?.trim() || cur.manufacturer,
+                batches: [{ id: uid('bt'), batchNumber: lot, qty, productionDate: mfg, expiryDate: exp }],
+              };
+              updated++;
+            }
+          } else {
+            const newBarcode = bc || `INT-${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 90 + 10)}`;
+            products.unshift({
+              id: uid('p'),
+              barcode: newBarcode,
+              nameAr,
+              nameEn: r.nameEn?.trim() || nameAr,
+              categoryId: resolveCategory(r.categoryName),
+              activeIngredientId: resolveIngredient(r.activeIngredient),
+              shelfId: resolveShelf(r.shelfName),
+              unitId: defaultUnitId,
+              buyPrice: Math.max(0, Number(r.buyPrice) || 0),
+              sellPrice: Math.max(0, Number(r.sellPrice) || 0),
+              stock: qty,
+              minStock: Math.max(0, Number(r.minStock) || 10),
+              batchNumber: lot,
+              productionDate: mfg || undefined,
+              expiryDate: exp,
+              taxId: defaultTaxId,
+              manufacturer: r.manufacturer?.trim() || undefined,
+              active: true,
+              batches: [{ id: uid('bt'), batchNumber: lot, qty, productionDate: mfg, expiryDate: exp }],
+            });
+            added++;
+          }
+        }
+        return { ...prev, categories: cats, shelves, activeIngredients: ings, products };
+      },
+      {
+        action: 'استيراد أصناف جماعي',
+        module: 'استيراد البيانات',
+        details: `إضافة ${added} صنف · تحديث ${updated} · تشغيلات جديدة ${batchesAdded} · تخطي ${skipped}`,
+        severity: 'success',
+      }
+    );
+
+    this.notify(
+      this.t(
+        `تم الاستيراد بنجاح: ${added} صنف جديد، ${updated} محدّث، ${batchesAdded} تشغيلة مضافة`,
+        `Imported: ${added} added, ${updated} updated, ${batchesAdded} batches`
+      ),
+      'success'
+    );
+    return { added, updated, batchesAdded, skipped };
+  }
+
+  bulkImportCustomers(rows: Array<Partial<Customer> & { name: string }>): { added: number; skipped: number } {
+    let added = 0;
+    let skipped = 0;
+    this.updateState(
+      (prev) => {
+        const list = [...prev.customers];
+        for (const r of rows) {
+          const name = (r.name || '').trim();
+          if (!name) {
+            skipped++;
+            continue;
+          }
+          const phone = (r.phone || '-').trim();
+          const exists = list.some((c) => c.name.toLowerCase() === name.toLowerCase() || (phone !== '-' && c.phone === phone));
+          if (exists) {
+            skipped++;
+            continue;
+          }
+          const bal = Math.max(0, Number(r.balanceDue) || 0);
+          list.push({
+            id: uid('cust'),
+            name,
+            phone,
+            email: r.email?.trim() || undefined,
+            totalPurchases: Math.max(0, Number(r.totalPurchases) || 0),
+            balanceDue: bal,
+            insuranceProvider: r.insuranceProvider?.trim() || undefined,
+            notes: r.notes?.trim() || undefined,
+            status: bal > 0 ? 'credit' : 'active',
+          });
+          added++;
+        }
+        return { ...prev, customers: list };
+      },
+      { action: 'استيراد عملاء جماعي', module: 'استيراد البيانات', details: `تمت إضافة ${added} عميل`, severity: 'success' }
+    );
+    this.notify(this.t(`تم استيراد ${added} عميل بنجاح`, `Imported ${added} customers`), 'success');
+    return { added, skipped };
+  }
+
+  bulkImportSuppliers(rows: Array<Partial<Supplier> & { name: string }>): { added: number; skipped: number } {
+    let added = 0;
+    let skipped = 0;
+    this.updateState(
+      (prev) => {
+        const list = [...prev.suppliers];
+        for (const r of rows) {
+          const name = (r.name || '').trim();
+          if (!name) {
+            skipped++;
+            continue;
+          }
+          if (list.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
+            skipped++;
+            continue;
+          }
+          list.push({
+            id: uid('sup'),
+            name,
+            contactPerson: (r.contactPerson || 'مسؤول المبيعات').trim(),
+            phone: (r.phone || '-').trim(),
+            email: r.email?.trim() || undefined,
+            city: r.city?.trim() || undefined,
+            totalSupplied: Math.max(0, Number(r.totalSupplied) || 0),
+            balanceDue: Math.max(0, Number(r.balanceDue) || 0),
+          });
+          added++;
+        }
+        return { ...prev, suppliers: list };
+      },
+      { action: 'استيراد موردين جماعي', module: 'استيراد البيانات', details: `تمت إضافة ${added} مورد`, severity: 'success' }
+    );
+    this.notify(this.t(`تم استيراد ${added} مورد بنجاح`, `Imported ${added} suppliers`), 'success');
+    return { added, skipped };
   }
 }

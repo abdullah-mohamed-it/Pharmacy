@@ -31,6 +31,9 @@ const DEFAULT_ROUTE_PATHS: Partial<Record<ViewId, string>> = {
   'purchase-returns': 'Returns/Purchases',
   'item-barcodes': 'Products/Barcodes',
   expenses: 'Expenses/Index',
+  accounting: 'Finance/Accounting',
+  'data-import': 'Settings/DataImport',
+  'print-templates': 'Settings/PrintTemplates',
   reports: 'Reports/Analytics',
   'reports-purchases': 'Reports/Purchases',
   'reports-sales-returns': 'Reports/SalesReturns',
@@ -171,6 +174,7 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
     autoPrintReceipt: false,
     enableLowStockAlerts: true,
     nearExpiryDaysThreshold: 45,
+    enforceFefo: true,
     loginBgImage: 'assets/images/pharmacy_bg_clean_1797762563202.jpg',
   },
   categories: [
@@ -234,12 +238,30 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
     { id: 'off-4', nameAr: 'تصفية قرب الانتهاء (ديسمبر)', scope: 'دفعات أقل من 30 يوم', discountType: 'percent', discountValue: 25, endDate: '2026-12-29', active: false },
   ],
   products: [
-    { id: 'p-1', barcode: '622100450112', nameAr: 'بانادول إكسترا 500 مجم', nameEn: 'Panadol Extra 500mg', categoryId: 'cat-pain', activeIngredientId: 'ing-1', shelfId: 'sh-a1', unitId: 'u-box', buyPrice: 34.5, sellPrice: 45, stock: 120, minStock: 25, batchNumber: 'B-9012', expiryDate: '2028-04-15', taxId: 'tax-0', dosageDefaultId: 'ds-6', manufacturer: 'GSK' },
-    { id: 'p-2', barcode: '622300112980', nameAr: 'أوجمنتين 1 جم (14 قرص)', nameEn: 'Augmentin 1g (14 Tabs)', categoryId: 'cat-abx', activeIngredientId: 'ing-2', shelfId: 'sh-a2', unitId: 'u-box', buyPrice: 78, sellPrice: 98.5, stock: 6, minStock: 20, batchNumber: 'B490-26', expiryDate: '2027-01-15', taxId: 'tax-0', dosageDefaultId: 'ds-2', requiresPrescription: true, manufacturer: 'GSK' },
+    {
+      id: 'p-1', barcode: '622100450112', nameAr: 'بانادول إكسترا 500 مجم', nameEn: 'Panadol Extra 500mg', categoryId: 'cat-pain', activeIngredientId: 'ing-1', shelfId: 'sh-a1', unitId: 'u-box', buyPrice: 34.5, sellPrice: 45, stock: 120, minStock: 25, batchNumber: 'B-9010', productionDate: '2025-05-01', expiryDate: '2027-02-28', taxId: 'tax-0', dosageDefaultId: 'ds-6', manufacturer: 'GSK',
+      batches: [
+        { id: 'bt-p1-1', batchNumber: 'B-9010', qty: 30, productionDate: '2025-05-01', expiryDate: '2027-02-28' },
+        { id: 'bt-p1-2', batchNumber: 'B-9012', qty: 90, productionDate: '2026-04-01', expiryDate: '2028-04-15' },
+      ],
+    },
+    {
+      id: 'p-2', barcode: '622300112980', nameAr: 'أوجمنتين 1 جم (14 قرص)', nameEn: 'Augmentin 1g (14 Tabs)', categoryId: 'cat-abx', activeIngredientId: 'ing-2', shelfId: 'sh-a2', unitId: 'u-box', buyPrice: 78, sellPrice: 98.5, stock: 6, minStock: 20, batchNumber: 'B490-26', productionDate: '2025-01-15', expiryDate: '2027-01-15', taxId: 'tax-0', dosageDefaultId: 'ds-2', requiresPrescription: true, manufacturer: 'GSK',
+      batches: [
+        { id: 'bt-p2-1', batchNumber: 'B490-26', qty: 2, productionDate: '2025-01-15', expiryDate: '2027-01-15' },
+        { id: 'bt-p2-2', batchNumber: 'B510-26', qty: 4, productionDate: '2026-02-01', expiryDate: '2028-01-31' },
+      ],
+    },
     { id: 'p-3', barcode: '622400881234', nameAr: 'زيرتك شراب 100 مل', nameEn: 'Zyrtec Syrup 100ml', categoryId: 'cat-allergy', activeIngredientId: 'ing-5', shelfId: 'sh-c1', unitId: 'u-bottle', buyPrice: 28, sellPrice: 39, stock: 14, minStock: 10, batchNumber: 'B-4092', expiryDate: '2026-12-28', taxId: 'tax-0', dosageDefaultId: 'ds-5', manufacturer: 'UCB Pharma' },
     { id: 'p-4', barcode: '622100559102', nameAr: 'كونكور 5 مجم (30 قرص)', nameEn: 'Concor 5mg (30 Tabs)', categoryId: 'cat-chronic', activeIngredientId: 'ing-3', shelfId: 'sh-b1', unitId: 'u-box', buyPrice: 49, sellPrice: 65, stock: 84, minStock: 20, batchNumber: 'CN-2214', expiryDate: '2028-09-10', taxId: 'tax-0', dosageDefaultId: 'ds-3', requiresPrescription: true, manufacturer: 'Merck' },
     { id: 'p-5', barcode: '622200334109', nameAr: 'فولتارين جل 50 جم', nameEn: 'Voltaren Emulgel 50g', categoryId: 'cat-pain', activeIngredientId: 'ing-4', shelfId: 'sh-a1', unitId: 'u-tube', buyPrice: 64, sellPrice: 85, stock: 42, minStock: 15, batchNumber: 'VL-8821', expiryDate: '2027-11-30', taxId: 'tax-0', dosageDefaultId: 'ds-6', manufacturer: 'Novartis' },
-    { id: 'p-6', barcode: '622900441802', nameAr: 'سنتروم بلس 30 قرص', nameEn: 'Centrum Plus 30 Tabs', categoryId: 'cat-vit', activeIngredientId: 'ing-7', shelfId: 'sh-b2', unitId: 'u-box', buyPrice: 185, sellPrice: 240, stock: 31, minStock: 12, batchNumber: 'CT-5011', expiryDate: '2028-02-20', taxId: 'tax-5', dosageDefaultId: 'ds-3', manufacturer: 'Haleon' },
+    {
+      id: 'p-6', barcode: '622900441802', nameAr: 'سنتروم بلس 30 قرص', nameEn: 'Centrum Plus 30 Tabs', categoryId: 'cat-vit', activeIngredientId: 'ing-7', shelfId: 'sh-b2', unitId: 'u-box', buyPrice: 185, sellPrice: 240, stock: 31, minStock: 12, batchNumber: 'CT-4980', productionDate: '2025-03-01', expiryDate: '2027-03-10', taxId: 'tax-5', dosageDefaultId: 'ds-3', manufacturer: 'Haleon',
+      batches: [
+        { id: 'bt-p6-1', batchNumber: 'CT-4980', qty: 8, productionDate: '2025-03-01', expiryDate: '2027-03-10' },
+        { id: 'bt-p6-2', batchNumber: 'CT-5011', qty: 23, productionDate: '2026-02-20', expiryDate: '2028-02-20' },
+      ],
+    },
     { id: 'p-7', barcode: '622300776412', nameAr: 'كلافوكس 625 مجم', nameEn: 'Klavox 625mg', categoryId: 'cat-abx', activeIngredientId: 'ing-2', shelfId: 'sh-a2', unitId: 'u-box', buyPrice: 58, sellPrice: 76, stock: 9, minStock: 18, batchNumber: 'KV-3190', expiryDate: '2027-06-15', taxId: 'tax-0', dosageDefaultId: 'ds-2', requiresPrescription: true, manufacturer: 'Spimaco' },
     { id: 'p-8', barcode: '622500918231', nameAr: 'نيكسيوم 40 مجم (14 قرص)', nameEn: 'Nexium 40mg (14 Tabs)', categoryId: 'cat-gi', activeIngredientId: 'ing-6', shelfId: 'sh-b1', unitId: 'u-box', buyPrice: 112, sellPrice: 145, stock: 27, minStock: 15, batchNumber: 'NX-7720', expiryDate: '2028-01-12', taxId: 'tax-0', dosageDefaultId: 'ds-3', requiresPrescription: true, manufacturer: 'AstraZeneca' },
     { id: 'p-9', barcode: '622600319901', nameAr: 'جلوكوفاج 1000 مجم', nameEn: 'Glucophage 1000mg', categoryId: 'cat-chronic', activeIngredientId: 'ing-8', shelfId: 'sh-b1', unitId: 'u-box', buyPrice: 36, sellPrice: 48, stock: 95, minStock: 30, batchNumber: 'GL-1042', expiryDate: '2028-07-01', taxId: 'tax-0', dosageDefaultId: 'ds-1', requiresPrescription: true, manufacturer: 'Merck' },
@@ -412,6 +434,20 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
   invoiceMessaging: DEFAULT_INVOICE_MESSAGING,
   autoBackup: DEFAULT_AUTO_BACKUP,
   backupHistory: [],
+  otherRevenues: [
+    { id: 'rev-1', number: 'REV-101', date: TODAY_SEED, category: 'رسوم توصيل', description: 'إيرادات خدمات توصيل الطلبات المنزلية', amount: 1250, paymentMethod: 'نقدي', createdBy: 'د. أحمد المنصور' },
+    { id: 'rev-2', number: 'REV-102', date: '2026-12-15', category: 'خدمات صيدلانية', description: 'قياس ضغط وسكر واستشارات عناية بالبشرة', amount: 850, paymentMethod: 'نقدي', createdBy: 'د. سلمى طارق' },
+  ],
+  payrolls: [
+    { id: 'pay-1', employeeName: 'د. سلمى طارق', jobTitle: 'صيدلي أول', month: TODAY_SEED.slice(0, 7), baseSalary: 11500, bonuses: 1200, deductions: 0, netSalary: 12700, status: 'paid', paidDate: TODAY_SEED, createdBy: 'د. أحمد المنصور' },
+    { id: 'pay-2', employeeName: 'أ. كريم نبيل', jobTitle: 'كاشير ومسؤول وردية', month: TODAY_SEED.slice(0, 7), baseSalary: 6800, bonuses: 500, deductions: 200, netSalary: 7100, status: 'pending', createdBy: 'د. أحمد المنصور' },
+    { id: 'pay-3', employeeName: 'د. يوسف إبراهيم', jobTitle: 'صيدلي مناوب', month: TODAY_SEED.slice(0, 7), baseSalary: 9500, bonuses: 800, deductions: 0, netSalary: 10300, status: 'paid', paidDate: TODAY_SEED, createdBy: 'د. أحمد المنصور' },
+  ],
+  fixedAssets: [
+    { id: 'ast-1', name: 'ثلاجة حفظ الأدوية واللقاحات الطبية', category: 'أجهزة تبريد', purchaseDate: '2025-06-01', purchaseCost: 48000, salvageValue: 6000, usefulLifeMonths: 60, notes: 'ضمان 5 سنوات' },
+    { id: 'ast-2', name: 'أجهزة كمبيوتر ونقاط بيع وقارئات باركود (3 وحدات)', category: 'أجهزة إلكترونية', purchaseDate: '2025-09-01', purchaseCost: 66000, salvageValue: 6000, usefulLifeMonths: 36 },
+    { id: 'ast-3', name: 'ديكورات وتجهيزات الرفوف وواجهة الصيدلية', category: 'تجهيزات وديكور', purchaseDate: '2024-12-01', purchaseCost: 140000, salvageValue: 20000, usefulLifeMonths: 120 },
+  ],
 };
 
 export const WEEKLY_SALES_BASELINE = [

@@ -269,6 +269,38 @@ import {
         </div>
       </div>
 
+      <!-- FEFO Expiry Enforcement Setting -->
+      <div [class]="cardCls + ' p-5 sm:p-6 space-y-3'">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <h2 class="text-base font-bold flex items-center gap-2 text-[#191B23] dark:text-[#E1E2ED]">
+              <lucide-icon name="CalendarClock" [size]="18" class="text-[#0F7A43]" />
+              <span>{{ app.t('منع بيع صلاحية أحدث عند وجود تاريخ أقدم (FEFO)', 'Enforce First-Expired First-Out (FEFO)') }}</span>
+            </h2>
+            <p class="text-xs text-[#737686] leading-relaxed">
+              {{
+                app.t(
+                  'عند التفعيل، يمنع النظام الكاشير من بيع أي تشغيلة ذات تاريخ صلاحية أحدث طالما توجد تشغيلة أقدم متوفرة لنفس الصنف في المخزون. يعمل تلقائياً مع الباركود العادي (يختار الأقدم)، ومع باركود GS1 أو كود التشغيلة (يتحقق مباشرة ويمنع البيع).',
+                  'When enabled, cashiers cannot sell a newer expiry batch while an older batch of the same product is in stock. Standard barcodes auto-pick the oldest batch; GS1/composite batch codes are verified strictly.'
+                )
+              }}
+            </p>
+          </div>
+          <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-[#0F7A43]/35 bg-[#0F7A43]/8 dark:bg-[#0F7A43]/20 cursor-pointer shrink-0">
+            <input
+              type="checkbox"
+              name="enforceFefo"
+              [(ngModel)]="form.enforceFefo"
+              (ngModelChange)="handleSave()"
+              class="w-4 h-4 accent-[#0F7A43] cursor-pointer"
+            />
+            <span class="text-xs font-bold text-[#0F7A43] dark:text-[#6EE7B7] whitespace-nowrap">
+              {{ form.enforceFefo ? app.t('مفعّل (إلزامي)', 'Enabled (Strict)') : app.t('معطّل (اختياري)', 'Disabled') }}
+            </span>
+          </label>
+        </div>
+      </div>
+
       <!-- System Logos Control Center (5 Slots) -->
       <div [class]="cardCls + ' p-5 sm:p-6 space-y-5'">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -541,8 +573,59 @@ import {
         </div>
       </div>
 
-      <!-- Quick Links to Integrations, Backup & License Activation -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Quick Links to Data Import, Accounting, Integrations, Backup, Print Templates & Activation -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <button
+          type="button"
+          (click)="app.navigate('data-import')"
+          [class]="cardCls + ' p-5 text-start flex items-center justify-between gap-4 hover:border-[#0F7A43]/50 transition-colors cursor-pointer'"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-[#0F7A43]/10 text-[#0F7A43] dark:bg-[#0F7A43]/25 dark:text-[#6EE7B7] flex items-center justify-center shrink-0">
+              <lucide-icon name="FileSpreadsheet" [size]="20" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-[#191B23] dark:text-[#E1E2ED]">{{ app.t('استيراد البيانات ونقل الأصناف', 'Data Import & Migration') }}</div>
+              <div class="text-xs text-[#737686] truncate">{{ app.t('قوالب Excel و CSV ومطابقة الأعمدة من أي برنامج قديم', 'Excel/CSV templates & column mapping') }}</div>
+            </div>
+          </div>
+          <lucide-icon [name]="app.lang() === 'ar' ? 'ChevronLeft' : 'ChevronRight'" [size]="18" class="text-[#737686] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          (click)="app.navigate('accounting')"
+          [class]="cardCls + ' p-5 text-start flex items-center justify-between gap-4 hover:border-[#0057D9]/50 transition-colors cursor-pointer'"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-[#0057D9]/10 text-[#0057D9] dark:bg-[#0057D9]/25 dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+              <lucide-icon name="Scale" [size]="20" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-[#191B23] dark:text-[#E1E2ED]">{{ app.t('الحسابات والأرباح', 'Accounting & P&L') }}</div>
+              <div class="text-xs text-[#737686] truncate">{{ app.t('المصروفات، الإيرادات الأخرى، الرواتب، الإهلاكات', 'Expenses, revenues, payroll & depreciation') }}</div>
+            </div>
+          </div>
+          <lucide-icon [name]="app.lang() === 'ar' ? 'ChevronLeft' : 'ChevronRight'" [size]="18" class="text-[#737686] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          (click)="app.navigate('print-templates')"
+          [class]="cardCls + ' p-5 text-start flex items-center justify-between gap-4 hover:border-[#0057D9]/50 transition-colors cursor-pointer'"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-[#0057D9]/10 text-[#0057D9] dark:bg-[#0057D9]/25 dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+              <lucide-icon name="Printer" [size]="20" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-[#191B23] dark:text-[#E1E2ED]">{{ app.t('قوالب الطباعة والتقارير', 'Print & Reports') }}</div>
+              <div class="text-xs text-[#737686] truncate">{{ app.t('تعديل الفاتورة الحرارية، A4، التقارير، الباركود', 'Customize receipt, A4, reports, labels') }}</div>
+            </div>
+          </div>
+          <lucide-icon [name]="app.lang() === 'ar' ? 'ChevronLeft' : 'ChevronRight'" [size]="18" class="text-[#737686] shrink-0" />
+        </button>
+
         <button
           type="button"
           (click)="app.navigate('activation')"
@@ -635,6 +718,7 @@ export class StoreSettingsComponent implements OnInit {
       returnPin: st.returnPin || '1234',
       requireReturnPin: !!st.requireReturnPin,
       licenseWarningDays: st.licenseWarningDays ?? 30,
+      enforceFefo: st.enforceFefo !== false,
     };
     const code = st.country || 'EG';
     this.msgCountry.set(code);

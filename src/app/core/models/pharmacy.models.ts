@@ -57,7 +57,10 @@ export type ViewId =
   | 'tax-types'
   | 'integrations'
   | 'backup'
-  | 'activation';
+  | 'activation'
+  | 'print-templates'
+  | 'data-import'
+  | 'accounting';
 
 export interface ProductBarcode {
   id: string;
@@ -228,6 +231,9 @@ export interface InvoiceItem {
   costPrice: number;
   discount: number;
   dosageNote?: string;
+  batchId?: string;
+  batchNumber?: string;
+  expiryDate?: string;
 }
 
 export interface SaleInvoice {
@@ -523,7 +529,130 @@ export interface StoreSettings {
   requireReturnPin?: boolean;
   returnPin?: string;
   licenseWarningDays?: number;
+  enforceFefo?: boolean;
   logos?: BrandLogosConfig;
+}
+
+export interface OtherRevenueRecord {
+  id: string;
+  number: string;
+  date: string;
+  category: string;
+  description: string;
+  amount: number;
+  paymentMethod: string;
+  notes?: string;
+  createdBy: string;
+}
+
+export interface EmployeePayrollRecord {
+  id: string;
+  employeeName: string;
+  jobTitle: string;
+  month: string; // YYYY-MM
+  baseSalary: number;
+  bonuses: number;
+  deductions: number;
+  netSalary: number;
+  status: 'paid' | 'pending';
+  paidDate?: string;
+  notes?: string;
+  createdBy: string;
+}
+
+export interface FixedAssetRecord {
+  id: string;
+  name: string;
+  category: string;
+  purchaseDate: string; // YYYY-MM-DD
+  purchaseCost: number;
+  salvageValue: number;
+  usefulLifeMonths: number;
+  notes?: string;
+}
+
+export interface PrintTemplatesConfig {
+  thermal: {
+    paperWidth: '80mm' | '58mm';
+    accentColor: string;
+    fontSizePx: number;
+    showLogo: boolean;
+    logoHeightPx: number;
+    showBranch: boolean;
+    showAddress: boolean;
+    showPhone: boolean;
+    showTaxNumber: boolean;
+    showLicenseNumber: boolean;
+    showEInvoiceBadge: boolean;
+    showCashier: boolean;
+    showCustomer: boolean;
+    showDosageNotes: boolean;
+    showQrCode: boolean;
+    qrCaptionAr: string;
+    qrCaptionEn: string;
+    footerAr: string;
+    footerEn: string;
+    thanksAr: string;
+    thanksEn: string;
+  };
+  a4Invoice: {
+    accentColor: string;
+    secondaryColor: string;
+    titleAr: string;
+    titleEn: string;
+    showLogo: boolean;
+    showBranch: boolean;
+    showAddress: boolean;
+    showPhone: boolean;
+    showTaxNumber: boolean;
+    showLicenseNumber: boolean;
+    showEInvoiceBadge: boolean;
+    showQrCode: boolean;
+    qrCaptionAr: string;
+    qrCaptionEn: string;
+    showSignatures: boolean;
+    sigRightAr: string;
+    sigLeftAr: string;
+    footerAr: string;
+    footerEn: string;
+  };
+  reports: {
+    accentColor: string;
+    tableHeaderColor: string;
+    defaultOrientation: 'auto' | 'portrait' | 'landscape';
+    fontSizePx: number;
+    showLogo: boolean;
+    showBranch: boolean;
+    showPrintDate: boolean;
+    showUserName: boolean;
+    showRowCount: boolean;
+    showKpis: boolean;
+    stripedRows: boolean;
+    borderedCells: boolean;
+    showSignatures: boolean;
+    sigRightAr: string;
+    sigLeftAr: string;
+    footerAr: string;
+    footerEn: string;
+  };
+  barcodes: {
+    columnsPerRow: 2 | 3 | 4;
+    showStoreName: boolean;
+    showPrice: boolean;
+    showExpiryDate: boolean;
+    priceColor: string;
+  };
+  certificate: {
+    accentColor: string;
+    badgeAr: string;
+    badgeEn: string;
+    issuerName: string;
+    issuerUnitAr: string;
+    issuerUnitEn: string;
+    noteAr: string;
+    noteEn: string;
+    showQrCode: boolean;
+  };
 }
 
 export interface HeldCart {
@@ -644,4 +773,8 @@ export interface PharmacyState {
   backupHistory: BackupSnapshot[];
   licenseState?: LicenseActivationState;
   vendorClients?: LicenseClient[];
+  printTemplates?: PrintTemplatesConfig;
+  otherRevenues?: OtherRevenueRecord[];
+  payrolls?: EmployeePayrollRecord[];
+  fixedAssets?: FixedAssetRecord[];
 }

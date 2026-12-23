@@ -3,8 +3,18 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { AppStateService } from '../../core/services/app-state.service';
 import { PrintService } from '../../core/services/print.service';
-import { InvoiceItem, Product, SaleInvoice } from '../../core/models/pharmacy.models';
+import { InvoiceItem, Product, ProductBatch, SaleInvoice } from '../../core/models/pharmacy.models';
 import { formatMoney } from '../../shared/utils/format';
+import {
+  daysUntilExpiry,
+  findOlderAvailableBatch,
+  getAvailableBatches,
+  getOldestAvailableBatch,
+  getProductBatches,
+  isExpiredDate,
+  matchProductByScan,
+  parseSmartBarcode,
+} from '../../shared/utils/fefo';
 import { BrandLogoComponent } from '../../shared/components/brand-logo.component';
 import { EntityPickerComponent, PickerItem } from '../../shared/components/entity-picker.component';
 import { ModalComponent } from '../../shared/components/modal.component';
@@ -156,6 +166,37 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                 }
               </form>
 
+              @if (fefoAlert(); as alert) {
+                <div class="rounded-xl border border-[#BA1A1A]/35 bg-[#BA1A1A]/8 dark:bg-[#BA1A1A]/15 p-3 flex items-start gap-2.5 text-xs">
+                  <lucide-icon name="AlertTriangle" [size]="17" class="text-[#BA1A1A] dark:text-[#FFB4AB] shrink-0 mt-0.5" />
+                  <div class="flex-1 min-w-0 space-y-1">
+                    <div class="font-extrabold text-[#BA1A1A] dark:text-[#FFB4AB]">
+                      {{ app.t('تم إيقاف البيع — توجد تشغيلة بصلاحية أقدم (FEFO)', 'Sale Blocked — Older Expiry Batch Exists (FEFO)') }}
+                    </div>
+                    <p class="text-[#7F1D1D] dark:text-[#FECACA] leading-relaxed">{{ alert.message }}</p>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        (click)="addSpecificOlderBatch(alert.productId, alert.olderBatchId)"
+                        class="px-2.5 py-1 rounded-lg bg-[#0F7A43] hover:bg-[#0B5F34] text-white font-bold text-[11px] cursor-pointer"
+                      >
+                        {{ app.t('بيع التشغيلة الأقدم الآن (' + alert.olderBatchNumber + ')', 'Sell Older Batch (' + alert.olderBatchNumber + ')') }}
+                      </button>
+                      <button
+                        type="button"
+                        (click)="app.navigate('store-settings')"
+                        class="px-2.5 py-1 rounded-lg border border-[#BA1A1A]/30 text-[#BA1A1A] dark:text-[#FFB4AB] font-bold text-[11px] cursor-pointer"
+                      >
+                        {{ app.t('تعديل الخيار في الإعدادات', 'Toggle in Settings') }}
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" (click)="fefoAlert.set(null)" class="text-[#BA1A1A] hover:bg-[#BA1A1A]/15 rounded-lg p-1 cursor-pointer shrink-0">
+                    <lucide-icon name="X" [size]="14" />
+                  </button>
+                </div>
+              }
+
               <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
                 <button
                   type="button"
@@ -200,6 +241,19 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                       </span>
                     </div>
                     <div class="text-[11px] font-data text-[#737686] dark:text-[#8D90A0]">{{ p.barcode }} · {{ p.batchNumber }}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      @if (availableBatchCount(p) > 1) {
+                        <span class="px-1.5 py-0.5 rounded bg-[#0057D9]/10 text-[#0057D9] dark:text-[#84CFFF] text-[10px] font-bold">
+                          {{ availableBatchCount(p) }} {{ app.t('تشغيلات', 'batches') }}
+                        </span>
+                      }
+                      <span
+                        class="px-1.5 py-0.5 rounded text-[10px] font-data font-semibold"
+                        [class]="batchExpiryBadgeClass(p.expiryDate)"
+                      >
+                        {{ app.t('انتهاء:', 'Exp:') }} {{ p.expiryDate }}
+                      </span>
+                    </div>
                   </div>
                   <div class="flex items-center justify-between pt-2.5 border-t border-[#EDEDF8] dark:border-[#272C3B]">
                     <span class="text-base font-extrabold font-data text-[#0057D9] dark:text-[#84CFFF]">{{ fmtMoney(p.sellPrice) }}</span>
@@ -212,193 +266,301 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
             </div>
           </div>
 
-          <!-- Full-Height Sticky Checkout Panel -->
+          <!-- Full-Height Sticky Two-Step Checkout Panel -->
           <div class="xl:col-span-5 2xl:col-span-4 xl:sticky xl:top-20">
             <div [class]="cardCls + ' overflow-hidden flex flex-col xl:h-[calc(100vh-8.75rem)] xl:min-h-[620px] min-h-[560px] shadow-md border-[#0057D9]/20'">
-              <!-- Panel Header -->
-              <div class="px-4 py-3.5 bg-gradient-to-l from-[#061A4D] to-[#0057D9] text-white flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-                    <lucide-icon name="ShoppingCart" [size]="16" />
-                  </div>
-                  <div class="min-w-0">
-                    <h2 class="text-sm font-extrabold leading-tight truncate">{{ app.t('فاتورة البيع الحالية', 'Current Sale Cart') }}</h2>
-                    <div class="text-[11px] text-white/80 font-data leading-tight">
-                      {{ cart().length }} {{ app.t('صنف', 'lines') }} · {{ cartQtyCount() }} {{ app.t('قطعة', 'pcs') }}
+              @if (checkoutStep() === 'cart') {
+                <!-- STEP 1: CURRENT SALE CART -->
+                <div class="px-4 py-3.5 bg-gradient-to-l from-[#061A4D] to-[#0057D9] text-white flex items-center justify-between shrink-0">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                      <lucide-icon name="ShoppingCart" [size]="16" />
                     </div>
-                  </div>
-                </div>
-                @if (cart().length > 0) {
-                  <button
-                    type="button"
-                    (click)="cart.set([])"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-[#BA1A1A] text-xs font-bold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <lucide-icon name="Trash2" [size]="13" />
-                    <span>{{ app.t('إفراغ', 'Clear') }}</span>
-                  </button>
-                }
-              </div>
-
-              <!-- Customer Picker with Search Popup -->
-              <div class="px-4 py-3 border-b border-[#EDEDF8] dark:border-[#272C3B] bg-[#F8FAFF] dark:bg-[#0F131D]/70 shrink-0">
-                <label class="flex items-center justify-between text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] mb-1.5">
-                  <span>{{ app.t('العميل', 'Customer') }}</span>
-                </label>
-                <app-entity-picker
-                  [items]="customerPickerItems()"
-                  [value]="customerId()"
-                  (valueChange)="customerId.set($event)"
-                  [placeholder]="app.t('اختر أو ابحث عن العميل...', 'Select or search customer...')"
-                  [popupTitle]="app.t('اختيار العميل', 'Select Customer')"
-                />
-              </div>
-
-              <!-- Cart Items (fills remaining vertical height) -->
-              <div class="flex-1 min-h-[160px] overflow-y-auto divide-y divide-[#EDEDF8] dark:divide-[#272C3B]">
-                @if (cart().length === 0) {
-                  <div class="h-full min-h-[200px] px-6 py-10 flex flex-col items-center justify-center text-center gap-3 text-[#737686] dark:text-[#8D90A0]">
-                    <div class="w-14 h-14 rounded-2xl bg-[#F2F3FE] dark:bg-[#1D2230] flex items-center justify-center text-[#0057D9]/60 dark:text-[#84CFFF]/60">
-                      <lucide-icon name="ShoppingBag" [size]="26" />
-                    </div>
-                    <div class="space-y-1">
-                      <div class="text-sm font-bold text-[#424654] dark:text-[#C3C6D7]">
-                        {{ app.t('سلة الفاتورة فارغة', 'Cart is empty') }}
-                      </div>
-                      <div class="text-xs leading-relaxed max-w-[240px]">
-                        {{ app.t('اضغط على أي صنف من القائمة أو امسح الباركود لإضافته فوراً', 'Tap any product card or scan a barcode to start') }}
+                    <div class="min-w-0">
+                      <h2 class="text-sm font-extrabold leading-tight truncate">{{ app.t('فاتورة البيع الحالية', 'Current Sale Cart') }}</h2>
+                      <div class="text-[11px] text-white/80 font-data leading-tight">
+                        {{ cart().length }} {{ app.t('صنف', 'lines') }} · {{ cartQtyCount() }} {{ app.t('قطعة', 'pcs') }}
                       </div>
                     </div>
                   </div>
-                } @else {
-                  @for (item of cart(); track item.productId) {
-                    <div class="p-3.5 space-y-2 hover:bg-[#F8FAFF] dark:hover:bg-[#1D2230]/40 transition-colors">
-                      <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                          <div class="text-sm font-bold text-[#191B23] dark:text-[#E1E2ED] truncate">{{ item.nameAr }}</div>
-                          <div class="text-[11px] font-data text-[#737686]">{{ fmtMoney(item.unitPrice) }} × {{ item.qty }}</div>
-                        </div>
-                        <button type="button" (click)="removeLine(item.productId)" [class]="iconBtnDangerCls + ' w-7 h-7'" [title]="app.t('حذف', 'Remove')">
-                          <lucide-icon name="Trash2" [size]="13" />
-                        </button>
-                      </div>
-
-                      <div class="flex items-center justify-between gap-2">
-                        <div class="inline-flex items-center rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-white dark:bg-[#0F131D] overflow-hidden">
-                          <button type="button" (click)="updateQty(item.productId, -1)" class="w-8 h-7 flex items-center justify-center hover:bg-[#EDEDF8] dark:hover:bg-[#272C3B] cursor-pointer">
-                            <lucide-icon name="Minus" [size]="14" />
-                          </button>
-                          <input
-                            type="number"
-                            min="1"
-                            [ngModel]="item.qty"
-                            (ngModelChange)="setExactQty(item.productId, $event)"
-                            class="w-11 h-7 text-center text-xs font-bold font-data bg-transparent border-x border-[#E2E8F0] dark:border-[#272C3B] focus:outline-none"
-                          />
-                          <button type="button" (click)="updateQty(item.productId, 1)" class="w-8 h-7 flex items-center justify-center hover:bg-[#EDEDF8] dark:hover:bg-[#272C3B] cursor-pointer">
-                            <lucide-icon name="Plus" [size]="14" />
-                          </button>
-                        </div>
-                        <span class="text-sm font-extrabold font-data text-[#191B23] dark:text-[#E1E2ED] whitespace-nowrap">{{ fmtMoney(item.unitPrice * item.qty - item.discount) }}</span>
-                      </div>
-
-                      <!-- Free-text note + clickable dosage suggestions -->
-                      <div class="space-y-1.5">
-                        <div class="relative flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            [ngModel]="item.dosageNote || ''"
-                            (ngModelChange)="updateDosage(item.productId, $event)"
-                            [placeholder]="app.t('اكتب ملاحظة أو جرعة للصنف...', 'Write a note or dosage...')"
-                            class="flex-1 px-2.5 py-1.5 text-[11px] rounded-lg border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#0F131D] text-[#191B23] dark:text-[#E1E2ED] focus:outline-none focus:ring-2 focus:ring-[#0057D9]/25 focus:border-[#0057D9]"
-                          />
-                          <button
-                            type="button"
-                            (click)="toggleDosagePicker(item.productId)"
-                            class="px-2 py-1.5 rounded-lg border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F4F6FC] dark:bg-[#1D2230] hover:border-[#0057D9] text-[#0057D9] dark:text-[#84CFFF] text-[10px] font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
-                            [title]="app.t('اختيار من الاقتراحات', 'Quick suggestions')"
-                          >
-                            <lucide-icon name="Sparkles" [size]="12" />
-                            <span>{{ app.t('اقتراح', 'Quick') }}</span>
-                          </button>
-                        </div>
-                        @if (openDosageFor() === item.productId) {
-                          <div class="flex flex-wrap gap-1 p-2 rounded-lg bg-[#F4F6FC] dark:bg-[#0F131D] border border-[#DFE2F3] dark:border-[#272C3B]">
-                            @for (d of activeDosages(); track d.id) {
-                              <button
-                                type="button"
-                                (click)="applyDosageSuggestion(item.productId, app.lang() === 'ar' ? d.textAr : d.textEn)"
-                                class="px-2 py-1 rounded-md text-[10px] font-semibold bg-white dark:bg-[#1D2230] border border-[#DFE2F3] dark:border-[#323747] hover:border-[#0057D9] hover:text-[#0057D9] transition-colors cursor-pointer"
-                              >
-                                [{{ d.shortcut }}] {{ app.lang() === 'ar' ? d.textAr : d.textEn }}
-                              </button>
-                            }
-                            @if (item.dosageNote) {
-                              <button
-                                type="button"
-                                (click)="applyDosageSuggestion(item.productId, '')"
-                                class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[#BA1A1A]/10 text-[#BA1A1A] hover:bg-[#BA1A1A]/20 cursor-pointer"
-                              >
-                                {{ app.t('مسح الملاحظة', 'Clear') }}
-                              </button>
-                            }
-                          </div>
-                        }
-                      </div>
-                    </div>
+                  @if (cart().length > 0) {
+                    <button
+                      type="button"
+                      (click)="clearCart()"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-[#BA1A1A] text-xs font-bold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <lucide-icon name="Trash2" [size]="13" />
+                      <span>{{ app.t('إفراغ', 'Clear') }}</span>
+                    </button>
                   }
-                }
-              </div>
-
-              <!-- Clean Pinned Payment & Checkout Dock -->
-              <div class="shrink-0 p-4 border-t border-[#DFE2F3] dark:border-[#272C3B] bg-[#F8FAFF] dark:bg-[#0F131D] space-y-3">
-                <!-- Payment Method Selector (clean non-truncating buttons) -->
-                <div class="space-y-1.5">
-                  <div class="flex items-center justify-between gap-2 text-[11px]">
-                    <span class="font-bold text-[#424654] dark:text-[#C3C6D7]">{{ app.t('طريقة الدفع', 'Payment Method') }}</span>
-                    <span class="font-semibold text-[#0057D9] dark:text-[#84CFFF] truncate max-w-[180px]">{{ selectedPaymentMethodName() }}</span>
-                  </div>
-                  <div class="flex flex-wrap gap-1.5">
-                    @for (pm of activePaymentMethods(); track pm.id) {
-                      <button
-                        type="button"
-                        (click)="paymentMethodId.set(pm.id)"
-                        [class]="
-                          paymentMethodId() === pm.id
-                            ? 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold bg-[#0057D9] text-white border border-[#0057D9] shadow-sm whitespace-nowrap shrink-0 cursor-pointer transition-colors'
-                            : 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#161B26] text-[#424654] dark:text-[#C3C6D7] border border-[#CBD5E1] dark:border-[#323747] hover:border-[#0057D9] hover:text-[#0057D9] whitespace-nowrap shrink-0 cursor-pointer transition-colors'
-                        "
-                      >
-                        <lucide-icon [name]="pmIcon(pm.type)" [size]="13" />
-                        <span>{{ pmShortLabel(pm.nameAr, pm.nameEn, pm.type) }}</span>
-                      </button>
-                    }
-                  </div>
                 </div>
 
-                <!-- Discount & Extras Row -->
-                <div class="grid grid-cols-12 gap-2 items-end">
-                  <div class="col-span-7">
-                    <div class="flex items-center justify-between mb-1">
-                      <label class="text-[11px] font-bold text-[#424654] dark:text-[#C3C6D7]">{{ app.t('الخصم (F8)', 'Discount (F8)') }}</label>
-                      <div class="inline-flex rounded-md border border-[#CBD5E1] dark:border-[#323747] overflow-hidden bg-white dark:bg-[#161B26]">
+                <!-- Customer Picker -->
+                <div class="px-4 py-3 border-b border-[#EDEDF8] dark:border-[#272C3B] bg-[#F8FAFF] dark:bg-[#0F131D]/70 shrink-0">
+                  <label class="flex items-center justify-between text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] mb-1.5">
+                    <span>{{ app.t('العميل', 'Customer') }}</span>
+                  </label>
+                  <app-entity-picker
+                    [items]="customerPickerItems()"
+                    [value]="customerId()"
+                    (valueChange)="customerId.set($event)"
+                    [placeholder]="app.t('اختر أو ابحث عن العميل...', 'Select or search customer...')"
+                    [popupTitle]="app.t('اختيار العميل', 'Select Customer')"
+                  />
+                </div>
+
+                <!-- Generous Full-Height Cart Items Area -->
+                <div class="flex-1 min-h-[200px] overflow-y-auto divide-y divide-[#EDEDF8] dark:divide-[#272C3B]">
+                  @if (cart().length === 0) {
+                    <div class="h-full min-h-[220px] px-6 py-10 flex flex-col items-center justify-center text-center gap-3 text-[#737686] dark:text-[#8D90A0]">
+                      <div class="w-16 h-16 rounded-2xl bg-[#F2F3FE] dark:bg-[#1D2230] flex items-center justify-center text-[#0057D9]/60 dark:text-[#84CFFF]/60">
+                        <lucide-icon name="ShoppingBag" [size]="28" />
+                      </div>
+                      <div class="space-y-1">
+                        <div class="text-sm font-bold text-[#424654] dark:text-[#C3C6D7]">
+                          {{ app.t('سلة الفاتورة فارغة', 'Cart is empty') }}
+                        </div>
+                        <div class="text-xs leading-relaxed max-w-[240px]">
+                          {{ app.t('اضغط على أي صنف من القائمة أو امسح الباركود لإضافته فوراً', 'Tap any product card or scan a barcode to start') }}
+                        </div>
+                      </div>
+                    </div>
+                  } @else {
+                    @for (item of cart(); track cartLineKey(item)) {
+                      <div class="p-3.5 space-y-2 hover:bg-[#F8FAFF] dark:hover:bg-[#1D2230]/40 transition-colors">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0">
+                            <div class="text-sm font-bold text-[#191B23] dark:text-[#E1E2ED] truncate">{{ item.nameAr }}</div>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span class="text-[11px] font-data text-[#737686]">{{ fmtMoney(item.unitPrice) }} × {{ item.qty }}</span>
+                              @if (item.batchNumber) {
+                                <button
+                                  type="button"
+                                  (click)="openBatchPickerForCartLine(item)"
+                                  class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-data font-bold cursor-pointer transition-colors"
+                                  [class]="isExpired(item.expiryDate) ? 'border-[#BA1A1A]/40 bg-[#BA1A1A]/10 text-[#BA1A1A]' : 'border-[#0057D9]/30 bg-[#0057D9]/8 text-[#0057D9] dark:text-[#84CFFF] hover:bg-[#0057D9]/15'"
+                                  [title]="app.t('اضغط لاختيار أو فحص تشغيلات الصنف', 'Click to inspect/switch batch')"
+                                >
+                                  <lucide-icon name="CalendarClock" [size]="11" />
+                                  <span>{{ item.batchNumber }} · {{ item.expiryDate }}</span>
+                                </button>
+                              }
+                            </div>
+                          </div>
+                          <button type="button" (click)="removeLine(cartLineKey(item))" [class]="iconBtnDangerCls + ' w-7 h-7'" [title]="app.t('حذف', 'Remove')">
+                            <lucide-icon name="Trash2" [size]="13" />
+                          </button>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                          <div class="inline-flex items-center rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-white dark:bg-[#0F131D] overflow-hidden">
+                            <button type="button" (click)="updateQty(cartLineKey(item), -1)" class="w-8 h-7 flex items-center justify-center hover:bg-[#EDEDF8] dark:hover:bg-[#272C3B] cursor-pointer">
+                              <lucide-icon name="Minus" [size]="14" />
+                            </button>
+                            <input
+                              type="number"
+                              min="1"
+                              [ngModel]="item.qty"
+                              (ngModelChange)="setExactQty(cartLineKey(item), $event)"
+                              class="w-11 h-7 text-center text-xs font-bold font-data bg-transparent border-x border-[#E2E8F0] dark:border-[#272C3B] focus:outline-none"
+                            />
+                            <button type="button" (click)="updateQty(cartLineKey(item), 1)" class="w-8 h-7 flex items-center justify-center hover:bg-[#EDEDF8] dark:hover:bg-[#272C3B] cursor-pointer">
+                              <lucide-icon name="Plus" [size]="14" />
+                            </button>
+                          </div>
+                          <span class="text-sm font-extrabold font-data text-[#191B23] dark:text-[#E1E2ED] whitespace-nowrap">{{ fmtMoney(item.unitPrice * item.qty - item.discount) }}</span>
+                        </div>
+
+                        <!-- Free-text note + clickable dosage suggestions -->
+                        <div class="space-y-1.5">
+                          <div class="relative flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              [ngModel]="item.dosageNote || ''"
+                              (ngModelChange)="updateDosage(cartLineKey(item), $event)"
+                              [placeholder]="app.t('اكتب ملاحظة أو جرعة للصنف...', 'Write a note or dosage...')"
+                              class="flex-1 px-2.5 py-1.5 text-[11px] rounded-lg border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#0F131D] text-[#191B23] dark:text-[#E1E2ED] focus:outline-none focus:ring-2 focus:ring-[#0057D9]/25 focus:border-[#0057D9]"
+                            />
+                            <button
+                              type="button"
+                              (click)="toggleDosagePicker(cartLineKey(item))"
+                              class="px-2 py-1.5 rounded-lg border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F4F6FC] dark:bg-[#1D2230] hover:border-[#0057D9] text-[#0057D9] dark:text-[#84CFFF] text-[10px] font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
+                              [title]="app.t('اختيار من الاقتراحات', 'Quick suggestions')"
+                            >
+                              <lucide-icon name="Sparkles" [size]="12" />
+                              <span>{{ app.t('اقتراح', 'Quick') }}</span>
+                            </button>
+                          </div>
+                          @if (openDosageFor() === cartLineKey(item)) {
+                            <div class="flex flex-wrap gap-1 p-2 rounded-lg bg-[#F4F6FC] dark:bg-[#0F131D] border border-[#DFE2F3] dark:border-[#272C3B]">
+                              @for (d of activeDosages(); track d.id) {
+                                <button
+                                  type="button"
+                                  (click)="applyDosageSuggestion(cartLineKey(item), app.lang() === 'ar' ? d.textAr : d.textEn)"
+                                  class="px-2 py-1 rounded-md text-[10px] font-semibold bg-white dark:bg-[#1D2230] border border-[#DFE2F3] dark:border-[#323747] hover:border-[#0057D9] hover:text-[#0057D9] transition-colors cursor-pointer"
+                                >
+                                  [{{ d.shortcut }}] {{ app.lang() === 'ar' ? d.textAr : d.textEn }}
+                                </button>
+                              }
+                              @if (item.dosageNote) {
+                                <button
+                                  type="button"
+                                  (click)="applyDosageSuggestion(cartLineKey(item), '')"
+                                  class="px-2 py-1 rounded-md text-[10px] font-semibold bg-[#BA1A1A]/10 text-[#BA1A1A] hover:bg-[#BA1A1A]/20 cursor-pointer"
+                                >
+                                  {{ app.t('مسح الملاحظة', 'Clear') }}
+                                </button>
+                              }
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+                  }
+                </div>
+
+                <!-- Minimal Clean Bottom Summary + Proceed to Payment CTA -->
+                <div class="shrink-0 p-4 border-t border-[#DFE2F3] dark:border-[#272C3B] bg-[#F8FAFF] dark:bg-[#0F131D] space-y-3">
+                  <div class="rounded-xl bg-[#061A4D] border border-[#0B2D6E] text-white p-3.5 space-y-1.5 shadow-sm">
+                    <div class="flex items-center justify-between gap-3 text-xs">
+                      <span class="text-white/75 font-medium">{{ app.t('المجموع الفرعي', 'Subtotal') }}</span>
+                      <span class="font-data tabular-nums font-bold text-white whitespace-nowrap">{{ fmtMoney(totals().subtotal) }}</span>
+                    </div>
+                    @if (totals().discount > 0) {
+                      <div class="flex items-center justify-between gap-3 text-xs">
+                        <span class="text-[#FCA5A5] font-medium">{{ app.t('الخصم', 'Discount') }}</span>
+                        <span class="font-data tabular-nums font-bold text-[#FCA5A5] whitespace-nowrap">- {{ fmtMoney(totals().discount) }}</span>
+                      </div>
+                    }
+                    <div class="flex items-center justify-between gap-3 text-xs">
+                      <span class="text-white/75 font-medium">{{ app.t('ضريبة القيمة المضافة', 'VAT / Tax') }}</span>
+                      <span class="font-data tabular-nums font-bold text-white whitespace-nowrap">{{ fmtMoney(totals().taxAmount) }}</span>
+                    </div>
+                    <div class="pt-2.5 mt-1 border-t border-white/15 flex items-baseline justify-between gap-3">
+                      <span class="text-xs font-extrabold text-[#BAE6FD] whitespace-nowrap">{{ app.t('الإجمالي المطلوب', 'Total Due') }}</span>
+                      <span class="font-data tabular-nums text-2xl font-extrabold text-[#7CE8FF] whitespace-nowrap leading-none">{{ fmtMoney(totals().grandTotal) }}</span>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-12 gap-2">
+                    <button
+                      type="button"
+                      [disabled]="cart().length === 0"
+                      (click)="goToPaymentStep()"
+                      class="col-span-8 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#0057D9] hover:bg-[#0041A7] disabled:opacity-45 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-md shadow-[#0057D9]/25 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <span>{{ app.t('متابعة الدفع', 'Proceed to Pay') }}</span>
+                      <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowLeft' : 'ArrowRight'" [size]="17" />
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="cart().length === 0"
+                      (click)="handleHoldCart()"
+                      class="col-span-4 inline-flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl border border-[#D97706]/35 bg-[#FEF3C7]/85 dark:bg-[#A14A05]/20 hover:bg-[#FEF3C7] disabled:opacity-45 disabled:cursor-not-allowed text-[#92400E] dark:text-[#FCD34D] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                      [title]="app.t('تعليق الفاتورة (F4)', 'Hold Cart (F4)')"
+                    >
+                      <lucide-icon name="PauseCircle" [size]="15" />
+                      <span>{{ app.t('تعليق (F4)', 'Hold') }}</span>
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <!-- STEP 2: DEDICATED PAYMENT & SETTLEMENT VIEW -->
+                <div class="px-4 py-3.5 bg-gradient-to-l from-[#041438] to-[#0057D9] text-white flex items-center justify-between shrink-0">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      (click)="checkoutStep.set('cart')"
+                      class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                      [title]="app.t('العودة للفاتورة', 'Back to Cart')"
+                    >
+                      <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowRight' : 'ArrowLeft'" [size]="16" />
+                    </button>
+                    <div class="min-w-0">
+                      <h2 class="text-sm font-extrabold leading-tight truncate">{{ app.t('اختيار طريقة الدفع والسداد', 'Payment & Settlement') }}</h2>
+                      <div class="text-[11px] text-white/80 font-data leading-tight truncate">
+                        {{ selectedCustomerName() }} · {{ cartQtyCount() }} {{ app.t('قطعة', 'pcs') }}
+                      </div>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-md bg-white/15 text-[10px] font-data font-bold shrink-0">2 / 2</span>
+                </div>
+
+                <!-- Scrollable Payment Controls -->
+                <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 bg-[#F8FAFF] dark:bg-[#0F131D]/60">
+                  <!-- Amount Due Summary Banner -->
+                  <div class="rounded-xl bg-[#061A4D] text-white p-4 space-y-2 shadow-sm">
+                    <div class="flex items-center justify-between text-xs text-white/75">
+                      <span>{{ app.t('المجموع الفرعي', 'Subtotal') }}</span>
+                      <span class="font-data tabular-nums font-semibold text-white">{{ fmtMoney(totals().subtotal) }}</span>
+                    </div>
+                    @if (totals().discount > 0) {
+                      <div class="flex items-center justify-between text-xs text-[#FCA5A5]">
+                        <span>{{ app.t('الخصم المطبق', 'Discount') }}</span>
+                        <span class="font-data tabular-nums font-bold">- {{ fmtMoney(totals().discount) }}</span>
+                      </div>
+                    }
+                    <div class="flex items-center justify-between text-xs text-white/75">
+                      <span>{{ app.t('ضريبة القيمة المضافة', 'VAT / Tax') }}</span>
+                      <span class="font-data tabular-nums font-semibold text-white">{{ fmtMoney(totals().taxAmount) }}</span>
+                    </div>
+                    <div class="pt-2.5 border-t border-white/15 flex items-baseline justify-between gap-2">
+                      <span class="text-xs font-extrabold text-[#BAE6FD]">{{ app.t('الصافي المطلوب سداده', 'Amount Due') }}</span>
+                      <span class="font-data tabular-nums text-2xl font-extrabold text-[#7CE8FF] whitespace-nowrap">{{ fmtMoney(totals().grandTotal) }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Clean 2-Column Payment Method Cards -->
+                  <div class="space-y-2">
+                    <div class="text-xs font-bold text-[#424654] dark:text-[#C3C6D7]">
+                      {{ app.t('اختر طريقة الدفع', 'Select Payment Method') }}
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      @for (pm of activePaymentMethods(); track pm.id) {
+                        <button
+                          type="button"
+                          (click)="paymentMethodId.set(pm.id)"
+                          [class]="
+                            paymentMethodId() === pm.id
+                              ? 'relative text-start p-3 rounded-xl border-2 border-[#0057D9] bg-[#0057D9]/8 dark:bg-[#0057D9]/20 transition-all cursor-pointer flex items-center gap-2.5'
+                              : 'relative text-start p-3 rounded-xl border border-[#CBD5E1] dark:border-[#323747] bg-white dark:bg-[#161B26] hover:border-[#0057D9]/55 transition-all cursor-pointer flex items-center gap-2.5'
+                          "
+                        >
+                          <div
+                            [class]="
+                              paymentMethodId() === pm.id
+                                ? 'w-8 h-8 rounded-lg bg-[#0057D9] text-white flex items-center justify-center shrink-0'
+                                : 'w-8 h-8 rounded-lg bg-[#F2F3FE] dark:bg-[#1D2230] text-[#424654] dark:text-[#C3C6D7] flex items-center justify-center shrink-0'
+                            "
+                          >
+                            <lucide-icon [name]="pmIcon(pm.type)" [size]="15" />
+                          </div>
+                          <div class="min-w-0 flex-1">
+                            <div [class]="paymentMethodId() === pm.id ? 'text-xs font-extrabold text-[#0057D9] dark:text-[#84CFFF] leading-snug' : 'text-xs font-bold text-[#191B23] dark:text-[#E1E2ED] leading-snug'">
+                              {{ app.lang() === 'ar' ? pm.nameAr : pm.nameEn }}
+                            </div>
+                          </div>
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  <!-- Discount Control (F8) -->
+                  <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] p-3.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <label class="text-xs font-bold text-[#424654] dark:text-[#C3C6D7]">
+                        {{ app.t('الخصم على الفاتورة (F8)', 'Invoice Discount (F8)') }}
+                      </label>
+                      <div class="inline-flex rounded-lg border border-[#CBD5E1] dark:border-[#323747] overflow-hidden bg-[#F8FAFF] dark:bg-[#0F131D]">
                         <button
                           type="button"
                           (click)="discountMode.set('amount')"
-                          [class]="
-                            discountMode() === 'amount'
-                              ? 'px-2 py-0.5 text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer whitespace-nowrap'
-                              : 'px-2 py-0.5 text-[10px] font-bold text-[#64748B] hover:text-[#191B23] dark:hover:text-white cursor-pointer whitespace-nowrap'
-                          "
+                          [class]="discountMode() === 'amount' ? 'px-2.5 py-1 text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer' : 'px-2.5 py-1 text-[10px] font-bold text-[#64748B] cursor-pointer'"
                         >{{ app.countryProfile().currencyAr }}</button>
                         <button
                           type="button"
                           (click)="discountMode.set('percent')"
-                          [class]="
-                            discountMode() === 'percent'
-                              ? 'px-2 py-0.5 text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer whitespace-nowrap'
-                              : 'px-2 py-0.5 text-[10px] font-bold text-[#64748B] hover:text-[#191B23] dark:hover:text-white cursor-pointer whitespace-nowrap'
-                          "
+                          [class]="discountMode() === 'percent' ? 'px-2.5 py-1 text-[10px] font-extrabold bg-[#0057D9] text-white cursor-pointer' : 'px-2.5 py-1 text-[10px] font-bold text-[#64748B] cursor-pointer'"
                         >%</button>
                       </div>
                     </div>
@@ -412,28 +574,18 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                       [class]="inputCls + ' font-data tabular-nums py-2 text-sm font-bold'"
                     />
                   </div>
-                  <div class="col-span-5">
-                    <button
-                      type="button"
-                      (click)="payExtrasOpen.set(!payExtrasOpen())"
-                      [class]="
-                        payExtrasOpen()
-                          ? 'w-full h-[38px] px-2.5 rounded-lg bg-[#061A4D] border border-[#061A4D] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap'
-                          : 'w-full h-[38px] px-2.5 rounded-lg bg-white dark:bg-[#161B26] border border-[#CBD5E1] dark:border-[#323747] text-[#424654] dark:text-[#C3C6D7] hover:border-[#0057D9] hover:text-[#0057D9] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap'
-                      "
-                    >
-                      <lucide-icon name="Send" [size]="13" />
-                      <span>{{ app.t('دفع وإرسال', 'Pay & Send') }}</span>
-                      <lucide-icon name="ChevronDown" [size]="13" [class]="payExtrasOpen() ? 'rotate-180 transition-transform duration-150' : 'transition-transform duration-150'" />
-                    </button>
-                  </div>
-                </div>
 
-                <!-- Collapsible Extras Drawer (Cash Paid + Change + WhatsApp + Email + F6/F7) -->
-                @if (payExtrasOpen()) {
-                  <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] p-3 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                      <label class="text-[11px] font-bold text-[#64748B] shrink-0">{{ app.t('المدفوع نقداً', 'Cash Paid') }}</label>
+                  <!-- Smart Cash Calculator -->
+                  @if (isCashSelected()) {
+                    <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] p-3.5 space-y-2.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <label class="text-xs font-bold text-[#424654] dark:text-[#C3C6D7]">{{ app.t('المبلغ المدفوع نقداً', 'Cash Received') }}</label>
+                        @if (changeDue() > 0) {
+                          <span class="text-xs font-extrabold font-data tabular-nums text-[#0F7A43] dark:text-[#6EE7B7]">
+                            {{ app.t('الباقي:', 'Change:') }} {{ fmtMoney(changeDue()) }}
+                          </span>
+                        }
+                      </div>
                       <input
                         type="number"
                         min="0"
@@ -441,15 +593,39 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                         [ngModel]="cashPaid()"
                         (ngModelChange)="cashPaid.set($event)"
                         [placeholder]="totals().grandTotal.toFixed(2)"
-                        [class]="inputCls + ' font-data tabular-nums py-1.5 text-xs font-bold max-w-[140px]'"
+                        [class]="inputCls + ' font-data tabular-nums py-2 text-base font-extrabold'"
                       />
-                      @if (changeDue() > 0) {
-                        <span class="text-[11px] text-[#0F7A43] dark:text-[#6EE7B7] font-data tabular-nums font-bold whitespace-nowrap">
-                          {{ app.t('الباقي:', 'Chg:') }} {{ fmtMoney(changeDue()) }}
-                        </span>
-                      }
+                      <div class="grid grid-cols-4 gap-1.5">
+                        <button
+                          type="button"
+                          (click)="cashPaid.set(totals().grandTotal.toFixed(2))"
+                          class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                        >{{ app.t('المبلغ بالضبط', 'Exact') }}</button>
+                        <button
+                          type="button"
+                          (click)="addCashPreset(50)"
+                          class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] text-[10px] font-data font-bold cursor-pointer"
+                        >+50</button>
+                        <button
+                          type="button"
+                          (click)="addCashPreset(100)"
+                          class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] text-[10px] font-data font-bold cursor-pointer"
+                        >+100</button>
+                        <button
+                          type="button"
+                          (click)="addCashPreset(200)"
+                          class="py-1.5 rounded-lg border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] text-[10px] font-data font-bold cursor-pointer"
+                        >+200</button>
+                      </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
+                  }
+
+                  <!-- Optional Digital Invoice Delivery -->
+                  <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] p-3.5 space-y-2.5">
+                    <div class="text-xs font-bold text-[#424654] dark:text-[#C3C6D7]">
+                      {{ app.t('إرسال الفاتورة الرقمية (اختياري)', 'Digital Receipt Delivery (Optional)') }}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div class="relative">
                         <span class="absolute inset-y-0 start-2.5 flex items-center text-[#0F7A43] pointer-events-none">
                           <lucide-icon name="MessageCircle" [size]="13" />
@@ -460,7 +636,7 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                           (ngModelChange)="sendPhone.set($event)"
                           [placeholder]="app.t('رقم واتساب', 'WhatsApp')"
                           dir="ltr"
-                          [class]="inputCls + ' font-data py-1.5 ps-8 text-[11px]'"
+                          [class]="inputCls + ' font-data py-1.5 ps-8 text-xs'"
                         />
                       </div>
                       <div class="relative">
@@ -473,57 +649,15 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                           (ngModelChange)="sendEmail.set($event)"
                           [placeholder]="app.t('البريد الإلكتروني', 'Email')"
                           dir="ltr"
-                          [class]="inputCls + ' font-data py-1.5 ps-8 text-[11px]'"
+                          [class]="inputCls + ' font-data py-1.5 ps-8 text-xs'"
                         />
                       </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        [disabled]="cart().length === 0"
-                        (click)="handleCheckout('whatsapp')"
-                        class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#0F7A43] hover:bg-[#0B5F34] disabled:opacity-45 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
-                      >
-                        <lucide-icon name="MessageCircle" [size]="13" />
-                        <span>{{ app.t('واتساب (F6)', 'WhatsApp (F6)') }}</span>
-                      </button>
-                      <button
-                        type="button"
-                        [disabled]="cart().length === 0"
-                        (click)="handleCheckout('email')"
-                        class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-45 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
-                      >
-                        <lucide-icon name="Mail" [size]="13" />
-                        <span>{{ app.t('بريد (F7)', 'Email (F7)') }}</span>
-                      </button>
-                    </div>
-                  </div>
-                }
-
-                <!-- Spacious Stacked Dark-Navy Totals Card -->
-                <div class="rounded-xl bg-[#061A4D] border border-[#0B2D6E] text-white p-3.5 space-y-2 shadow-sm">
-                  <div class="flex items-center justify-between gap-3 text-xs">
-                    <span class="text-white/75 font-medium">{{ app.t('المجموع الفرعي', 'Subtotal') }}</span>
-                    <span class="font-data tabular-nums font-bold text-white whitespace-nowrap">{{ fmtMoney(totals().subtotal) }}</span>
-                  </div>
-                  @if (totals().discount > 0) {
-                    <div class="flex items-center justify-between gap-3 text-xs">
-                      <span class="text-[#FCA5A5] font-medium">{{ app.t('الخصم المطبق', 'Discount') }}</span>
-                      <span class="font-data tabular-nums font-bold text-[#FCA5A5] whitespace-nowrap">- {{ fmtMoney(totals().discount) }}</span>
-                    </div>
-                  }
-                  <div class="flex items-center justify-between gap-3 text-xs">
-                    <span class="text-white/75 font-medium">{{ app.t('ضريبة القيمة المضافة', 'VAT / Tax') }}</span>
-                    <span class="font-data tabular-nums font-bold text-white whitespace-nowrap">{{ fmtMoney(totals().taxAmount) }}</span>
-                  </div>
-                  <div class="pt-2.5 mt-1 border-t border-white/15 flex items-baseline justify-between gap-3">
-                    <span class="text-xs font-extrabold text-[#BAE6FD] whitespace-nowrap">{{ app.t('الصافي المطلوب', 'Grand Total') }}</span>
-                    <span class="font-data tabular-nums text-2xl font-extrabold text-[#7CE8FF] whitespace-nowrap leading-none">{{ fmtMoney(totals().grandTotal) }}</span>
                   </div>
                 </div>
 
-                <!-- Balanced Two-Tier Checkout Action Buttons -->
-                <div class="space-y-2">
+                <!-- Pinned Settlement Action Bar -->
+                <div class="shrink-0 p-4 border-t border-[#DFE2F3] dark:border-[#272C3B] bg-white dark:bg-[#161B26] space-y-2">
                   <button
                     type="button"
                     [disabled]="cart().length === 0"
@@ -531,32 +665,39 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
                     class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#0057D9] hover:bg-[#0041A7] disabled:opacity-45 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-md shadow-[#0057D9]/25 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <lucide-icon name="Printer" [size]="17" />
-                    <span>{{ app.t('إتمام البيع والطباعة (F9)', 'Pay & Print Receipt (F9)') }}</span>
+                    <span>{{ app.t('تأكيد الدفع والطباعة (F9)', 'Confirm Pay & Print (F9)') }}</span>
                   </button>
-                  <div class="grid grid-cols-2 gap-2">
+                  <div class="grid grid-cols-3 gap-2">
                     <button
                       type="button"
                       [disabled]="cart().length === 0"
                       (click)="handleCheckout('none')"
-                      class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-[#323747] bg-white dark:bg-[#161B26] hover:border-[#0057D9] hover:text-[#0057D9] disabled:opacity-45 disabled:cursor-not-allowed text-[#191B23] dark:text-[#E1E2ED] font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
-                      [title]="app.t('إتمام بدون طباعة (F10)', 'Complete without printing (F10)')"
+                      class="inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl border border-[#CBD5E1] dark:border-[#323747] bg-[#F8FAFF] dark:bg-[#0F131D] hover:border-[#0057D9] disabled:opacity-45 text-[11px] font-bold cursor-pointer whitespace-nowrap"
                     >
-                      <lucide-icon name="CheckCircle2" [size]="14" />
-                      <span>{{ app.t('بدون طباعة (F10)', 'No Print (F10)') }}</span>
+                      <lucide-icon name="CheckCircle2" [size]="13" />
+                      <span>{{ app.t('بدون طباعة', 'No Print') }}</span>
                     </button>
                     <button
                       type="button"
                       [disabled]="cart().length === 0"
-                      (click)="handleHoldCart()"
-                      class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#D97706]/35 bg-[#FEF3C7]/80 dark:bg-[#A14A05]/20 hover:bg-[#FEF3C7] disabled:opacity-45 disabled:cursor-not-allowed text-[#92400E] dark:text-[#FCD34D] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-                      [title]="app.t('تعليق الفاتورة (F4)', 'Hold Cart (F4)')"
+                      (click)="handleCheckout('whatsapp')"
+                      class="inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl bg-[#0F7A43] hover:bg-[#0B5F34] disabled:opacity-45 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
                     >
-                      <lucide-icon name="PauseCircle" [size]="14" />
-                      <span>{{ app.t('تعليق (F4)', 'Hold (F4)') }}</span>
+                      <lucide-icon name="MessageCircle" [size]="13" />
+                      <span>{{ app.t('واتساب', 'WhatsApp') }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="cart().length === 0"
+                      (click)="handleCheckout('email')"
+                      class="inline-flex items-center justify-center gap-1 px-2 py-2.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-45 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      <lucide-icon name="Mail" [size]="13" />
+                      <span>{{ app.t('بريد', 'Email') }}</span>
                     </button>
                   </div>
                 </div>
-              </div>
+              }
             </div>
           </div>
         </div>
@@ -781,6 +922,110 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, iconBtnDangerCls, inputCls, in
         </button>
       </div>
     </app-modal>
+
+    <!-- Batch / Expiry Picker Modal (FEFO Enforced) -->
+    <app-modal
+      [open]="!!batchModalProduct()"
+      (closed)="closeBatchModal()"
+      [title]="app.t('اختيار التشغيلة وتاريخ الصلاحية (FEFO)', 'Select Batch & Expiry (FEFO)')"
+      [subtitle]="batchModalProduct() ? (app.lang() === 'ar' ? batchModalProduct()!.nameAr : batchModalProduct()!.nameEn) : ''"
+      icon="CalendarClock"
+      size="md"
+    >
+      @if (batchModalProduct(); as prod) {
+        <div class="space-y-3.5">
+          <div class="rounded-xl bg-[#F4F6FC] dark:bg-[#0F131D] border border-[#DFE2F3] dark:border-[#272C3B] p-3 flex items-center justify-between gap-3 text-xs">
+            <div class="space-y-0.5">
+              <div class="font-bold text-[#191B23] dark:text-[#E1E2ED]">
+                {{ app.enforceFefo() ? app.t('قاعدة FEFO مفعّلة: يجب بيع الصلاحية الأقدم أولاً', 'FEFO Active: Oldest expiry must be sold first') : app.t('قاعدة FEFO معطّلة من الإعدادات', 'FEFO enforcement disabled in Settings') }}
+              </div>
+              <div class="text-[11px] text-[#737686]">
+                {{ app.t('الباركود:', 'Barcode:') }} <span class="font-data font-semibold">{{ prod.barcode }}</span> · {{ app.t('الإجمالي المتاح:', 'Total stock:') }} <span class="font-data font-bold">{{ prod.stock }}</span>
+              </div>
+            </div>
+            <span
+              class="px-2 py-1 rounded-lg text-[10px] font-bold shrink-0"
+              [class]="app.enforceFefo() ? 'bg-[#0F7A43]/15 text-[#0F7A43] dark:text-[#6EE7B7]' : 'bg-[#737686]/15 text-[#737686]'"
+            >
+              {{ app.enforceFefo() ? app.t('إلزامي', 'Enforced') : app.t('اختياري', 'Optional') }}
+            </span>
+          </div>
+
+          @if (batchModalError()) {
+            <div class="rounded-xl border border-[#BA1A1A]/35 bg-[#BA1A1A]/10 p-3 flex items-start gap-2 text-xs text-[#BA1A1A] dark:text-[#FFB4AB]">
+              <lucide-icon name="AlertTriangle" [size]="16" class="shrink-0 mt-0.5" />
+              <div class="leading-relaxed font-semibold">{{ batchModalError() }}</div>
+            </div>
+          }
+
+          <div class="space-y-2">
+            @for (b of batchModalList(); track b.id; let idx = $index) {
+              <button
+                type="button"
+                (click)="selectBatchFromModal(prod, b)"
+                class="w-full text-start p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3"
+                [class]="
+                  isOldestSelectableBatch(prod, b)
+                    ? 'border-[#0F7A43] bg-[#0F7A43]/6 dark:bg-[#0F7A43]/15 hover:bg-[#0F7A43]/12'
+                    : isBatchBlockedByFefo(prod, b)
+                      ? 'border-[#BA1A1A]/35 bg-[#BA1A1A]/4 dark:bg-[#BA1A1A]/10 hover:border-[#BA1A1A]'
+                      : 'border-[#DFE2F3] dark:border-[#272C3B] hover:border-[#0057D9]'
+                "
+              >
+                <div class="space-y-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-data text-sm font-extrabold text-[#191B23] dark:text-[#E1E2ED]">{{ b.batchNumber }}</span>
+                    @if (isOldestSelectableBatch(prod, b)) {
+                      <span class="px-2 py-0.5 rounded bg-[#0F7A43] text-white text-[10px] font-bold">
+                        {{ app.t('الأقدم — يجب بيعها أولاً', 'Oldest — Sell First') }}
+                      </span>
+                    } @else if (isBatchBlockedByFefo(prod, b)) {
+                      <span class="px-2 py-0.5 rounded bg-[#BA1A1A]/15 text-[#BA1A1A] dark:text-[#FFB4AB] text-[10px] font-bold">
+                        {{ app.t('محظورة (توجد أقدم)', 'Blocked (Older Exists)') }}
+                      </span>
+                    }
+                    @if (isExpired(b.expiryDate)) {
+                      <span class="px-2 py-0.5 rounded bg-[#BA1A1A] text-white text-[10px] font-bold">
+                        {{ app.t('منتهية الصلاحية', 'Expired') }}
+                      </span>
+                    }
+                  </div>
+                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-data text-[#737686]">
+                    <span>{{ app.t('الانتهاء:', 'Exp:') }} <strong class="text-[#191B23] dark:text-[#E1E2ED]">{{ b.expiryDate }}</strong></span>
+                    @if (b.productionDate) {
+                      <span>{{ app.t('الإنتاج:', 'Mfg:') }} {{ b.productionDate }}</span>
+                    }
+                    <span>{{ app.t('متبقي فعلياً:', 'Available:') }} <strong class="text-[#0057D9] dark:text-[#84CFFF]">{{ remainingQtyForBatch(prod.id, b) }}</strong> / {{ b.qty }}</span>
+                  </div>
+                </div>
+                <div class="shrink-0">
+                  <span
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1"
+                    [class]="isBatchBlockedByFefo(prod, b) ? 'bg-[#BA1A1A]/10 text-[#BA1A1A]' : 'bg-[#0057D9] text-white'"
+                  >
+                    <span>{{ app.t(isBatchBlockedByFefo(prod, b) ? 'ممنوع' : 'اختيار', isBatchBlockedByFefo(prod, b) ? 'Blocked' : 'Select') }}</span>
+                  </span>
+                </div>
+              </button>
+            }
+          </div>
+          <p class="text-[11px] text-[#737686] leading-relaxed">
+            {{
+              app.t(
+                'ملاحظة: عند مسح الباركود العادي للصنف، يختار النظام تلقائياً التشغيلة الأقدم. أما عند مسح باركود GS1 أو كود التشغيلة (مثل: 622100450112|B-9012)، فيتحقق النظام مباشرة من وجود صلاحية أقدم.',
+                'Tip: Scanning a standard barcode auto-selects the oldest batch. Scanning a GS1 DataMatrix or composite batch code (e.g. 622100450112|B-9012) verifies directly against older batches.'
+              )
+            }}
+          </p>
+        </div>
+      }
+      <div footer class="flex items-center justify-between w-full gap-2">
+        <button type="button" (click)="app.navigate('store-settings'); closeBatchModal()" [class]="btnSecondaryCls + ' text-xs'">
+          {{ app.t('إعداد قاعدة FEFO', 'FEFO Settings') }}
+        </button>
+        <button type="button" (click)="closeBatchModal()" [class]="btnSecondaryCls">{{ app.t('إغلاق', 'Close') }}</button>
+      </div>
+    </app-modal>
   `,
 })
 export class PosComponent {
@@ -805,7 +1050,7 @@ export class PosComponent {
   readonly sendEmail = signal('');
   readonly receiptInvoice = signal<SaleInvoice | null>(null);
   readonly heldModalOpen = signal(false);
-  readonly payExtrasOpen = signal(false);
+  readonly checkoutStep = signal<'cart' | 'payment'>('cart');
 
   readonly posReturnOpen = signal(false);
   readonly posReturnInvId = signal('');
@@ -813,6 +1058,23 @@ export class PosComponent {
   readonly posReturnReason = signal('');
   readonly posReturnPin = signal('');
   readonly posReturnPinErr = signal('');
+
+  // FEFO batch selector & alert banner state
+  readonly batchModalProduct = signal<Product | null>(null);
+  readonly batchModalError = signal('');
+  readonly batchModalReplaceKey = signal<string | null>(null);
+  readonly fefoAlert = signal<{
+    productId: string;
+    olderBatchId: string;
+    olderBatchNumber: string;
+    message: string;
+  } | null>(null);
+
+  readonly batchModalList = computed<ProductBatch[]>(() => {
+    const p = this.batchModalProduct();
+    if (!p) return [];
+    return getAvailableBatches(p);
+  });
 
   readonly customerPickerItems = computed<PickerItem[]>(() =>
     this.app.state().customers.map((c) => ({
@@ -869,8 +1131,13 @@ export class PosComponent {
       if (this.cart().length > 0 && !this.receiptInvoice()) this.handleCheckout('email');
     } else if (e.key === 'F8') {
       e.preventDefault();
-      this.discountInput()?.nativeElement.focus();
-      this.discountInput()?.nativeElement.select();
+      if (this.cart().length > 0) {
+        this.checkoutStep.set('payment');
+        setTimeout(() => {
+          this.discountInput()?.nativeElement.focus();
+          this.discountInput()?.nativeElement.select();
+        }, 40);
+      }
     } else if (e.key === 'F9' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) {
       e.preventDefault();
       if (this.cart().length > 0 && !this.receiptInvoice()) this.handleCheckout('print');
@@ -881,6 +1148,7 @@ export class PosComponent {
       if (this.posReturnOpen()) this.posReturnOpen.set(false);
       else if (this.receiptInvoice()) this.receiptInvoice.set(null);
       else if (this.heldModalOpen()) this.heldModalOpen.set(false);
+      else if (this.checkoutStep() === 'payment') this.checkoutStep.set('cart');
       else if (this.query()) this.query.set('');
     }
   }
@@ -973,6 +1241,31 @@ export class PosComponent {
     return this.app.lang() === 'ar' ? pm.nameAr : pm.nameEn;
   });
 
+  readonly selectedCustomerName = computed(() => {
+    const c = this.app.state().customers.find((x) => x.id === this.customerId());
+    return c?.name || this.app.t('عميل نقدي عام', 'Walk-in');
+  });
+
+  readonly isCashSelected = computed(() => {
+    const pm = this.activePaymentMethods().find((m) => m.id === this.paymentMethodId());
+    return !pm || pm.type === 'cash';
+  });
+
+  goToPaymentStep(): void {
+    if (this.cart().length === 0) return;
+    this.checkoutStep.set('payment');
+  }
+
+  clearCart(): void {
+    this.cart.set([]);
+    this.checkoutStep.set('cart');
+  }
+
+  addCashPreset(extra: number): void {
+    const current = Math.max(0, parseFloat(this.cashPaid()) || this.totals().grandTotal);
+    this.cashPaid.set((current + extra).toFixed(2));
+  }
+
   pmIcon(type: string): string {
     switch (type) {
       case 'cash':
@@ -1031,17 +1324,194 @@ export class PosComponent {
     this.app.openShift(Math.max(0, parseFloat(this.openingCash()) || 0));
   }
 
-  addProduct(product: Product): void {
+  cartLineKey(item: InvoiceItem): string {
+    return `${item.productId}__${item.batchId || item.batchNumber || 'default'}`;
+  }
+
+  availableBatchCount(p: Product): number {
+    return getAvailableBatches(p).length;
+  }
+
+  isExpired(iso?: string): boolean {
+    return isExpiredDate(iso);
+  }
+
+  batchExpiryBadgeClass(iso?: string): string {
+    const days = daysUntilExpiry(iso);
+    if (days < 0) return 'bg-[#BA1A1A]/15 text-[#BA1A1A] dark:text-[#FFB4AB]';
+    if (days <= this.app.state().storeSettings.nearExpiryDaysThreshold) {
+      return 'bg-[#D97706]/15 text-[#92400E] dark:text-[#FCD34D]';
+    }
+    return 'bg-[#F2F3FE] dark:bg-[#1D2230] text-[#737686] dark:text-[#94A3B8]';
+  }
+
+  private usedBatchQtysInCart(productId: string, excludeLineKey?: string | null): Record<string, number> {
+    const map: Record<string, number> = {};
+    for (const it of this.cart()) {
+      if (it.productId !== productId) continue;
+      if (excludeLineKey && this.cartLineKey(it) === excludeLineKey) continue;
+      if (it.batchId) map[it.batchId] = (map[it.batchId] || 0) + it.qty;
+    }
+    return map;
+  }
+
+  remainingQtyForBatch(productId: string, batch: ProductBatch): number {
+    const used = this.usedBatchQtysInCart(productId, this.batchModalReplaceKey())[batch.id] || 0;
+    return Math.max(0, batch.qty - used);
+  }
+
+  isOldestSelectableBatch(product: Product, batch: ProductBatch): boolean {
+    const used = this.usedBatchQtysInCart(product.id, this.batchModalReplaceKey());
+    const rem = Math.max(0, batch.qty - (used[batch.id] || 0));
+    if (rem <= 0) return false;
+    return !findOlderAvailableBatch(product, { id: batch.id, batchNumber: batch.batchNumber, expiryDate: batch.expiryDate }, used);
+  }
+
+  isBatchBlockedByFefo(product: Product, batch: ProductBatch): boolean {
+    if (!this.app.enforceFefo()) return false;
+    const used = this.usedBatchQtysInCart(product.id, this.batchModalReplaceKey());
+    return Boolean(findOlderAvailableBatch(product, { id: batch.id, batchNumber: batch.batchNumber, expiryDate: batch.expiryDate }, used));
+  }
+
+  closeBatchModal(): void {
+    this.batchModalProduct.set(null);
+    this.batchModalError.set('');
+    this.batchModalReplaceKey.set(null);
+  }
+
+  openBatchPickerForCartLine(item: InvoiceItem): void {
+    const prod = this.app.state().products.find((p) => p.id === item.productId);
+    if (!prod) return;
+    this.batchModalError.set('');
+    this.batchModalReplaceKey.set(this.cartLineKey(item));
+    this.batchModalProduct.set(prod);
+  }
+
+  addProduct(product: Product, autoPickOldest = false): void {
     if (product.stock <= 0) {
       this.app.notify(this.app.t(`الرصيد غير متوفر للصنف ${product.nameAr}`, `Out of stock: ${product.nameEn}`), 'warning');
       return;
     }
+    const batches = getAvailableBatches(product);
+    if (!autoPickOldest && batches.length > 1) {
+      this.batchModalError.set('');
+      this.batchModalReplaceKey.set(null);
+      this.batchModalProduct.set(product);
+      return;
+    }
+    // Auto-select oldest batch with remaining qty not yet exhausted by cart
+    const used = this.usedBatchQtysInCart(product.id);
+    const chosen = batches.find((b) => b.qty - (used[b.id] || 0) > 0) || getOldestAvailableBatch(product);
+    if (!chosen) {
+      this.app.notify(this.app.t(`تم استهلاك كامل الرصيد المتاح للصنف ${product.nameAr}`, `All available batches already in cart`), 'warning');
+      return;
+    }
+    this.addProductWithBatch(product, chosen, false);
+  }
+
+  selectBatchFromModal(product: Product, batch: ProductBatch): void {
+    const replaceKey = this.batchModalReplaceKey();
+    const used = this.usedBatchQtysInCart(product.id, replaceKey);
+    const rem = batch.qty - (used[batch.id] || 0);
+    if (rem <= 0) {
+      this.batchModalError.set(
+        this.app.t(
+          `تمت إضافة كامل كمية هذه التشغيلة (${batch.batchNumber}) بالفعل في السلة.`,
+          `All remaining units of batch ${batch.batchNumber} are already in cart.`
+        )
+      );
+      return;
+    }
+
+    if (this.app.enforceFefo()) {
+      const older = findOlderAvailableBatch(
+        product,
+        { id: batch.id, batchNumber: batch.batchNumber, expiryDate: batch.expiryDate },
+        used
+      );
+      if (older) {
+        const olderRem = older.qty - (used[older.id] || 0);
+        const msg = this.app.t(
+          `لا يمكن بيع التشغيلة (${batch.batchNumber} — صلاحية ${batch.expiryDate}) لأنه يوجد لنفس الصنف تشغيلة أقدم (${older.batchNumber} — صلاحية ${older.expiryDate}، متاح ${olderRem} عبوة). يجب بيع الأقدم أولاً.`,
+          `Cannot sell batch ${batch.batchNumber} (exp ${batch.expiryDate}) because an older batch exists: ${older.batchNumber} (exp ${older.expiryDate}, qty ${olderRem}). Sell oldest first.`
+        );
+        this.batchModalError.set(msg);
+        this.app.notify(msg, 'error');
+        return;
+      }
+    }
+
+    if (replaceKey) {
+      this.cart.update((prev) =>
+        prev.map((it) =>
+          this.cartLineKey(it) === replaceKey
+            ? {
+                ...it,
+                batchId: batch.id,
+                batchNumber: batch.batchNumber,
+                expiryDate: batch.expiryDate,
+                qty: Math.min(it.qty, rem),
+              }
+            : it
+        )
+      );
+      this.fefoAlert.set(null);
+      this.closeBatchModal();
+      return;
+    }
+
+    const ok = this.addProductWithBatch(product, batch, true);
+    if (ok) this.closeBatchModal();
+  }
+
+  addSpecificOlderBatch(productId: string, batchId: string): void {
+    const prod = this.app.state().products.find((p) => p.id === productId);
+    if (!prod) return;
+    const batch = getProductBatches(prod).find((b) => b.id === batchId);
+    if (!batch) return;
+    this.addProductWithBatch(prod, batch, false);
+    this.fefoAlert.set(null);
+  }
+
+  private addProductWithBatch(product: Product, batch: ProductBatch, strictCheck: boolean): boolean {
+    const used = this.usedBatchQtysInCart(product.id);
+    if (strictCheck && this.app.enforceFefo()) {
+      const older = findOlderAvailableBatch(
+        product,
+        { id: batch.id, batchNumber: batch.batchNumber, expiryDate: batch.expiryDate },
+        used
+      );
+      if (older) {
+        const olderRem = older.qty - (used[older.id] || 0);
+        const msg = this.app.t(
+          `تم رفض إضافة "${product.nameAr}" (تشغيلة ${batch.batchNumber} — ${batch.expiryDate}) لوجود تشغيلة أقدم (${older.batchNumber} — ${older.expiryDate}، متاح ${olderRem}).`,
+          `Blocked "${product.nameEn}" (${batch.batchNumber} — ${batch.expiryDate}): older batch ${older.batchNumber} (${older.expiryDate}, qty ${olderRem}) exists.`
+        );
+        this.fefoAlert.set({
+          productId: product.id,
+          olderBatchId: older.id,
+          olderBatchNumber: older.batchNumber,
+          message: msg,
+        });
+        this.app.notify(msg, 'error');
+        return false;
+      }
+    }
+
+    const maxForBatch = Math.max(0, batch.qty);
     const defaultDosage = this.app.state().dosageShortcuts.find((d) => d.id === product.dosageDefaultId);
+    const lineKey = `${product.id}__${batch.id}`;
     this.cart.update((prev) => {
-      const idx = prev.findIndex((i) => i.productId === product.id);
+      const idx = prev.findIndex((i) => this.cartLineKey(i) === lineKey);
       if (idx >= 0) {
-        if (prev[idx].qty >= product.stock) {
-          this.app.notify(this.app.t('تم الوصول للحد الأقصى للمتاح بالمخزون', 'Max available stock reached'), 'warning');
+        if (prev[idx].qty >= maxForBatch) {
+          this.app.notify(
+            this.app.t(
+              `تم الوصول للحد الأقصى لتشغيلة ${batch.batchNumber} (${maxForBatch}) — يمكنك الآن إضافة التشغيلة الأحدث إن وجدت.`,
+              `Max qty reached for batch ${batch.batchNumber} (${maxForBatch}).`
+            ),
+            'warning'
+          );
           return prev;
         }
         return prev.map((it, i) => (i === idx ? { ...it, qty: it.qty + 1 } : it));
@@ -1056,21 +1526,47 @@ export class PosComponent {
           unitPrice: product.sellPrice,
           costPrice: product.buyPrice,
           discount: 0,
+          batchId: batch.id,
+          batchNumber: batch.batchNumber,
+          expiryDate: batch.expiryDate,
           dosageNote: defaultDosage ? (this.app.lang() === 'ar' ? defaultDosage.textAr : defaultDosage.textEn) : '',
         },
       ];
     });
+    this.fefoAlert.set(null);
+    return true;
   }
 
   handleBarcodeSubmit(): void {
     const q = this.query().trim();
     if (!q) return;
-    const exact = this.app.state().products.find((p) => p.barcode === q);
+    const parsed = parseSmartBarcode(q);
+    const exact = matchProductByScan(this.app.state().products, parsed);
     if (exact) {
-      this.addProduct(exact);
-      this.query.set('');
+      const allBatches = getAvailableBatches(exact);
+      // Check if scanner provided a specific batchNumber or expiryDate (GS1 / composite / lot barcode)
+      let explicitBatch: ProductBatch | undefined;
+      if (parsed.batchNumber || parsed.expiryDate) {
+        explicitBatch = allBatches.find(
+          (b) =>
+            (parsed.batchNumber && b.batchNumber.toLowerCase() === parsed.batchNumber.toLowerCase()) ||
+            (parsed.expiryDate && b.expiryDate === parsed.expiryDate)
+        );
+      } else if (allBatches.some((b) => b.batchNumber.toLowerCase() === q.toLowerCase())) {
+        explicitBatch = allBatches.find((b) => b.batchNumber.toLowerCase() === q.toLowerCase());
+      }
+
+      if (explicitBatch) {
+        // Explicit batch scanned -> strictly validate FEFO!
+        const ok = this.addProductWithBatch(exact, explicitBatch, true);
+        if (ok) this.query.set('');
+      } else {
+        // Standard barcode without expiry -> automatically sell oldest batch (FEFO)
+        this.addProduct(exact, true);
+        this.query.set('');
+      }
     } else if (this.filteredProducts().length === 1) {
-      this.addProduct(this.filteredProducts()[0]);
+      this.addProduct(this.filteredProducts()[0], true);
       this.query.set('');
     }
   }
@@ -1078,21 +1574,28 @@ export class PosComponent {
   onPosLookupPicked(item: PickerItem): void {
     const product = this.app.state().products.find((p) => p.id === item.id);
     if (product) {
-      this.addProduct(product);
+      this.addProduct(product, false);
       this.query.set('');
     }
     setTimeout(() => this.searchInput()?.nativeElement.focus(), 50);
   }
 
-  updateQty(productId: string, delta: number): void {
-    const product = this.app.state().products.find((p) => p.id === productId);
+  updateQty(lineKey: string, delta: number): void {
     this.cart.update((prev) =>
       prev
         .map((it) => {
-          if (it.productId !== productId) return it;
+          if (this.cartLineKey(it) !== lineKey) return it;
+          const product = this.app.state().products.find((p) => p.id === it.productId);
+          const batchMax = product && it.batchId ? (getProductBatches(product).find((b) => b.id === it.batchId)?.qty ?? product.stock) : product?.stock ?? 9999;
           const next = it.qty + delta;
-          if (product && next > product.stock) {
-            this.app.notify(this.app.t('الكمية المطلوبة أكبر من المتاح', 'Requested qty exceeds stock'), 'warning');
+          if (next > batchMax) {
+            this.app.notify(
+              this.app.t(
+                `الكمية المطلوبة أكبر من المتاح في هذه التشغيلة (${batchMax})`,
+                `Requested qty exceeds batch stock (${batchMax})`
+              ),
+              'warning'
+            );
             return it;
           }
           return { ...it, qty: next };
@@ -1101,23 +1604,28 @@ export class PosComponent {
     );
   }
 
-  setExactQty(productId: string, rawVal: number | string): void {
+  setExactQty(lineKey: string, rawVal: number | string): void {
     const val = Math.max(1, parseInt(String(rawVal), 10) || 1);
-    const product = this.app.state().products.find((p) => p.id === productId);
-    const capped = product ? Math.min(val, product.stock) : val;
-    this.cart.update((prev) => prev.map((it) => (it.productId === productId ? { ...it, qty: capped } : it)));
+    this.cart.update((prev) =>
+      prev.map((it) => {
+        if (this.cartLineKey(it) !== lineKey) return it;
+        const product = this.app.state().products.find((p) => p.id === it.productId);
+        const batchMax = product && it.batchId ? (getProductBatches(product).find((b) => b.id === it.batchId)?.qty ?? product.stock) : product?.stock ?? val;
+        return { ...it, qty: Math.min(val, batchMax) };
+      })
+    );
   }
 
-  updateDosage(productId: string, note: string): void {
-    this.cart.update((prev) => prev.map((it) => (it.productId === productId ? { ...it, dosageNote: note } : it)));
+  updateDosage(lineKey: string, note: string): void {
+    this.cart.update((prev) => prev.map((it) => (this.cartLineKey(it) === lineKey ? { ...it, dosageNote: note } : it)));
   }
 
-  toggleDosagePicker(productId: string): void {
-    this.openDosageFor.update((cur) => (cur === productId ? null : productId));
+  toggleDosagePicker(lineKey: string): void {
+    this.openDosageFor.update((cur) => (cur === lineKey ? null : lineKey));
   }
 
-  applyDosageSuggestion(productId: string, text: string): void {
-    this.updateDosage(productId, text);
+  applyDosageSuggestion(lineKey: string, text: string): void {
+    this.updateDosage(lineKey, text);
     this.openDosageFor.set(null);
   }
 
@@ -1130,8 +1638,8 @@ export class PosComponent {
     return 'Banknote';
   }
 
-  removeLine(productId: string): void {
-    this.cart.update((prev) => prev.filter((it) => it.productId !== productId));
+  removeLine(lineKey: string): void {
+    this.cart.update((prev) => prev.filter((it) => this.cartLineKey(it) !== lineKey));
   }
 
   handleCheckout(action: 'print' | 'none' | 'whatsapp' | 'email' = 'print'): void {
@@ -1148,6 +1656,7 @@ export class PosComponent {
     });
     if (inv) {
       this.cart.set([]);
+      this.checkoutStep.set('cart');
       this.invoiceDiscount.set('0');
       this.cashPaid.set('');
       this.sendPhone.set('');

@@ -64,7 +64,9 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "allowedHosts": true
+            "allowedHosts": true,
+            "hmr": false,
+            "liveReload": false
           },
           "configurations": {
             "production": {

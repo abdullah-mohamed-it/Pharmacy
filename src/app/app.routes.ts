@@ -186,6 +186,21 @@ export const routes: Routes = [
         path: 'activation',
         loadComponent: () => import('./features/settings/activation.component').then((m) => m.ActivationComponent),
       },
+      {
+        path: 'print-templates',
+        loadComponent: () =>
+          import('./features/settings/print-templates.component').then((m) => m.PrintTemplatesComponent),
+      },
+      {
+        path: 'data-import',
+        loadComponent: () =>
+          import('./features/settings/data-import.component').then((m) => m.DataImportComponent),
+      },
+      {
+        path: 'accounting',
+        loadComponent: () =>
+          import('./features/finance/accounting.component').then((m) => m.AccountingComponent),
+      },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },
