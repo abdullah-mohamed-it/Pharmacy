@@ -11,6 +11,7 @@ import { ShelfLifeBadgeComponent } from '../../shared/components/shelf-life-badg
 import { PrintButtonComponent } from '../../shared/components/print-button.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { DatePickerComponent } from '../../shared/components/date-picker.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import {
@@ -44,6 +45,7 @@ import {
     PrintButtonComponent,
     ModalComponent,
     PageHeaderComponent,
+    PaginationComponent,
     DatePickerComponent,
     StatusLabelComponent,
   ],
@@ -79,7 +81,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('بحث بالاسم، الباركود، أو رقم التشغيلة...', 'Search by name, barcode, or batch...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -88,7 +90,7 @@ import {
                 [items]="productPickerItems()"
                 [title]="app.t('دليل البحث في جميع الأصناف', 'All Products Lookup')"
                 [allowBarcodeScan]="true"
-                (picked)="onLookupPicked($event)"
+                (picked)="onLookupPicked($event); page.set(1)"
               />
             </div>
           </div>
@@ -97,14 +99,14 @@ import {
             <app-entity-picker
               [items]="categoryFilterItems()"
               [value]="catFilter() === 'all' ? '' : catFilter()"
-              (valueChange)="catFilter.set($event || 'all')"
+              (valueChange)="catFilter.set($event || 'all'); page.set(1)"
               [placeholder]="app.t('كل التصنيفات', 'All Categories')"
               [popupTitle]="app.t('اختيار التصنيف', 'Select Category')"
               [allowClear]="true"
             />
           </div>
 
-          <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" [class]="inputCls + ' lg:w-44'">
+          <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); page.set(1)" [class]="inputCls + ' lg:w-44'">
             <option value="all">{{ app.t('كل الحالات', 'All Statuses') }}</option>
             <option value="low">{{ app.t('منخفض المخزون', 'Low Stock') }}</option>
             <option value="expiry">{{ app.t('قريب الانتهاء', 'Near Expiry') }}</option>
@@ -176,7 +178,7 @@ import {
                 </tr>
               </thead>
               <tbody>
-                @for (p of filtered(); track p.id) {
+                @for (p of paged(); track p.id) {
                   <tr
                     class="hover:bg-[#F4F6FC]/70 dark:hover:bg-[#1D2230]/60 transition-colors"
                     [class.bg-[#0057D9]/8]="highlightId() === p.id || selectedIds().has(p.id)"
@@ -264,6 +266,13 @@ import {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filtered().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       </div>
     } @else {
@@ -879,6 +888,8 @@ export class ProductsComponent {
   readonly search = signal('');
   readonly catFilter = signal('all');
   readonly statusFilter = signal('all');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly highlightId = signal<string | null>(null);
   readonly selectedIds = signal<Set<string>>(new Set());
   readonly editing = signal<Partial<Product> | null>(null);
@@ -941,6 +952,15 @@ export class ProductsComponent {
         (p.extraBarcodes?.some((b) => b.code.toLowerCase().includes(q)) ?? false)
       );
     });
+  });
+
+  readonly paged = computed(() => {
+    const list = this.filtered();
+    const size = this.pageSize();
+    const maxPage = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(this.page(), maxPage);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
   });
 
   readonly productPickerItems = computed<PickerItem[]>(() =>

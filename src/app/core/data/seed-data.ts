@@ -49,6 +49,7 @@ const DEFAULT_ROUTE_PATHS: Partial<Record<ViewId, string>> = {
   'store-settings': 'Settings/Store',
   integrations: 'Settings/Integrations',
   backup: 'Settings/Backup',
+  activation: 'Settings/Activation',
   users: 'Users/Index',
   roles: 'Permissions/Roles',
   'activity-log': 'Users/ActivityLog',

@@ -68,7 +68,7 @@ import { btnPrimaryCls, btnSecondaryCls } from '../utils/ui-classes';
           <!-- Report Header -->
           <div class="flex items-center justify-between gap-4 border-b-2 border-[#0057D9] pb-4">
             <div class="flex items-center gap-3">
-              <img [src]="logoUrl" alt="ARTech" class="h-11 w-auto object-contain" />
+              <img [src]="app.brandingLogos().printLogo" alt="ARTech" class="h-11 w-auto object-contain" />
               <div>
                 <h3 class="text-lg font-extrabold text-[#061A4D]">{{ data.title }}</h3>
                 @if (data.subtitle) {

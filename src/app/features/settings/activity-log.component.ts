@@ -2,13 +2,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppStateService } from '../../core/services/app-state.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { cardCls, inputCls, tableTdCls, tableThCls } from '../../shared/utils/ui-classes';
 
 @Component({
   selector: 'app-activity-log',
   standalone: true,
-  imports: [FormsModule, PageHeaderComponent, StatusLabelComponent],
+  imports: [FormsModule, PageHeaderComponent, PaginationComponent, StatusLabelComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -25,7 +26,7 @@ import { cardCls, inputCls, tableTdCls, tableThCls } from '../../shared/utils/ui
         <input
           type="search"
           [ngModel]="search()"
-          (ngModelChange)="search.set($event)"
+          (ngModelChange)="search.set($event); page.set(1)"
           [placeholder]="app.t('بحث في سجل الحركات...', 'Search activity log...')"
           [class]="inputCls"
         />
@@ -44,7 +45,7 @@ import { cardCls, inputCls, tableTdCls, tableThCls } from '../../shared/utils/ui
               </tr>
             </thead>
             <tbody>
-              @for (a of filtered(); track a.id) {
+              @for (a of paged(); track a.id) {
                 <tr>
                   <td [class]="tableTdCls + ' font-data text-xs text-[#737686]'">
                     {{ a.timestamp }}
@@ -69,6 +70,13 @@ import { cardCls, inputCls, tableTdCls, tableThCls } from '../../shared/utils/ui
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="filtered().length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event)"
+        />
       </div>
     </div>
   `,
@@ -76,6 +84,8 @@ import { cardCls, inputCls, tableTdCls, tableThCls } from '../../shared/utils/ui
 export class ActivityLogComponent {
   readonly app = inject(AppStateService);
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
 
   readonly cardCls = cardCls;
   readonly inputCls = inputCls;
@@ -89,5 +99,14 @@ export class ActivityLogComponent {
     return logs.filter(
       (a) => a.details.includes(q) || a.action.includes(q) || a.userName.includes(q)
     );
+  });
+
+  readonly paged = computed(() => {
+    const list = this.filtered();
+    const size = this.pageSize();
+    const maxPage = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(this.page(), maxPage);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
   });
 }

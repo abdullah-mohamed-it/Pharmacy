@@ -6,6 +6,7 @@ import { AppStateService } from '../../core/services/app-state.service';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { uid } from '../../shared/utils/format';
 import {
@@ -25,7 +26,7 @@ import {
   selector: 'app-payment-methods',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, PaginationComponent, StatusLabelComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -60,7 +61,7 @@ import {
               </tr>
             </thead>
             <tbody>
-              @for (pm of app.state().paymentMethods; track pm.id) {
+              @for (pm of pagedMethods(); track pm.id) {
                 <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                   <td [class]="tableTdCls">
                     <div class="font-semibold">{{ pm.nameAr }}</div>
@@ -97,6 +98,13 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="app.state().paymentMethods.length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event)"
+        />
       </div>
 
       <app-modal [open]="open()" (closed)="open.set(false)" [title]="editingId() ? app.t('تعديل طريقة الدفع', 'Edit Method') : app.t('إضافة طريقة دفع', 'Add Method')" size="sm">
@@ -193,6 +201,8 @@ import {
 export class PaymentMethodsComponent {
   readonly app = inject(AppStateService);
   readonly open = signal(false);
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly confirmDelete = signal<PaymentMethod | null>(null);
   readonly previewTarget = signal<PaymentMethod | null>(null);
@@ -219,6 +229,14 @@ export class PaymentMethodsComponent {
     const list = this.app.state().paymentMethods;
     if (!list.length) return '0.0';
     return (list.reduce((a, p) => a + p.feePercent, 0) / list.length).toFixed(1);
+  });
+  readonly pagedMethods = computed(() => {
+    const list = this.app.state().paymentMethods;
+    const size = this.pageSize();
+    const maxPage = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(this.page(), maxPage);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
   });
 
   typeLabel(type: PaymentMethod['type']): string {

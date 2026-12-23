@@ -9,6 +9,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),
   },
   {
+    path: 'vendor-license-console',
+    loadComponent: () =>
+      import('./features/settings/vendor-license-console.component').then((m) => m.VendorLicenseConsoleComponent),
+  },
+  {
     path: '',
     component: AppShellComponent,
     canActivate: [authGuard],
@@ -176,6 +181,10 @@ export const routes: Routes = [
       {
         path: 'backup',
         loadComponent: () => import('./features/settings/backup.component').then((m) => m.BackupComponent),
+      },
+      {
+        path: 'activation',
+        loadComponent: () => import('./features/settings/activation.component').then((m) => m.ActivationComponent),
       },
     ],
   },

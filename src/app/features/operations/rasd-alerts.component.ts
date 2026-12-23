@@ -1,17 +1,18 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { AppStateService } from '../../core/services/app-state.service';
 import { todayISO, uid } from '../../shared/utils/format';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { btnPrimaryCls, btnSecondaryCls, cardCls, inputCls, tableTdCls, tableThCls } from '../../shared/utils/ui-classes';
 
 @Component({
   selector: 'app-rasd-alerts',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, ModalComponent, PageHeaderComponent, StatusLabelComponent],
+  imports: [FormsModule, LucideAngularModule, ModalComponent, PageHeaderComponent, PaginationComponent, StatusLabelComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -40,7 +41,7 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, inputCls, tableTdCls, tableThC
               </tr>
             </thead>
             <tbody>
-              @for (a of app.state().rasdAlerts; track a.id) {
+              @for (a of pagedAlerts(); track a.id) {
                 <tr>
                   <td [class]="tableTdCls + ' font-data font-bold'">{{ a.number }}</td>
                   <td [class]="tableTdCls">
@@ -68,6 +69,13 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, inputCls, tableTdCls, tableThC
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="app.state().rasdAlerts.length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event)"
+        />
       </div>
 
       <app-modal [open]="open()" (closed)="open.set(false)" [title]="app.t('تسجيل تبليغ جديد — ' + app.countryProfile().trackingSystemAr, 'Log Regulatory Alert')" size="sm">
@@ -95,6 +103,8 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, inputCls, tableTdCls, tableThC
 export class RasdAlertsComponent {
   readonly app = inject(AppStateService);
   readonly open = signal(false);
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   productName = '';
   batchNumber = '';
   alertType: 'recall' | 'suspicion' | 'expiry_notice' | 'price_update' = 'recall';
@@ -106,6 +116,15 @@ export class RasdAlertsComponent {
   readonly btnPrimaryCls = btnPrimaryCls;
   readonly btnSecondaryCls = btnSecondaryCls;
   readonly inputCls = inputCls;
+
+  readonly pagedAlerts = computed(() => {
+    const list = this.app.state().rasdAlerts;
+    const size = this.pageSize();
+    const maxPage = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(this.page(), maxPage);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
+  });
 
   typeLabel(type: string): string {
     switch (type) {

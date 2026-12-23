@@ -14,7 +14,7 @@ import { ModalComponent } from '../shared/components/modal.component';
 
 interface NotificationItem {
   id: string;
-  kind: 'stock' | 'expiry';
+  kind: 'stock' | 'expiry' | 'license';
   productId: string;
   title: string;
   detail: string;
@@ -76,6 +76,7 @@ interface NotificationItem {
               >
                 <div class="w-11 h-11 rounded-xl bg-white p-1.5 shadow-md shadow-[#0066FF]/20 flex items-center justify-center shrink-0 overflow-hidden transition-transform duration-150 group-hover:scale-[1.04]">
                   <app-brand-logo
+                    slot="sidebar"
                     variant="full"
                     [forceLight]="true"
                     class="w-full h-full flex items-center justify-center overflow-hidden"
@@ -430,9 +431,15 @@ interface NotificationItem {
                         >
                           <div
                             class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
-                            [class]="n.kind === 'expiry' ? 'bg-[#BA1A1A]/10 text-[#BA1A1A] dark:bg-[#BA1A1A]/25 dark:text-[#FFB4AB]' : 'bg-[#A14A05]/10 text-[#A14A05] dark:bg-[#A14A05]/25 dark:text-[#FCD34D]'"
+                            [class]="
+                              n.kind === 'license'
+                                ? 'bg-[#BA1A1A]/15 text-[#BA1A1A] dark:bg-[#BA1A1A]/30 dark:text-[#FFB4AB]'
+                                : n.kind === 'expiry'
+                                  ? 'bg-[#BA1A1A]/10 text-[#BA1A1A] dark:bg-[#BA1A1A]/25 dark:text-[#FFB4AB]'
+                                  : 'bg-[#A14A05]/10 text-[#A14A05] dark:bg-[#A14A05]/25 dark:text-[#FCD34D]'
+                            "
                           >
-                            <lucide-icon [name]="n.kind === 'expiry' ? 'CalendarClock' : 'PackageX'" [size]="16" />
+                            <lucide-icon [name]="n.kind === 'license' ? 'Key' : n.kind === 'expiry' ? 'CalendarClock' : 'PackageX'" [size]="16" />
                           </div>
                           <div class="min-w-0 flex-1">
                             <div class="flex items-center justify-between gap-2">
@@ -764,8 +771,29 @@ export class AppShellComponent implements OnInit {
         };
       });
 
-    const all = [...nearExpiry, ...lowStock];
-    return { lowStock, nearExpiry, all, total: all.length, unreadCount: all.filter((n) => !n.isRead).length };
+    const licenseAlerts: NotificationItem[] = [];
+    if (this.app.isLicenseExpired() || this.app.isLicenseExpiringSoon()) {
+      const lic = this.app.licenseState();
+      const left = this.app.licenseDaysLeft();
+      const expired = this.app.isLicenseExpired();
+      const key = `lic-${lic.expiryDate}-${expired ? 'exp' : 'warn'}`;
+      licenseAlerts.push({
+        id: key,
+        kind: 'license',
+        productId: 'license',
+        title: expired
+          ? this.app.t('انتهت صلاحية ترخيص النظام!', 'System License Expired!')
+          : this.app.t(`تنبيه قرب انتهاء الترخيص (${left} يوم)`, `License Expiring Soon (${left}d)`),
+        detail: expired
+          ? this.app.t(`انتهى الاشتراك بتاريخ ${lic.expiryDate} — اضغط للتجديد والتفعيل`, `Expired on ${lic.expiryDate} — click to activate`)
+          : this.app.t(`ينتهي بتاريخ ${lic.expiryDate} (عتبة التنبيه: ${this.app.licenseWarningDays()} يوم)`, `Expires ${lic.expiryDate} (warning: ${this.app.licenseWarningDays()}d)`),
+        barcode: lic.licenseKey,
+        isRead: readIds.includes(key),
+      });
+    }
+
+    const all = [...licenseAlerts, ...nearExpiry, ...lowStock];
+    return { lowStock, nearExpiry, licenseAlerts, all, total: all.length, unreadCount: all.filter((n) => !n.isRead).length };
   });
 
   readonly displayedNotifications = computed(() => {
@@ -891,7 +919,9 @@ export class AppShellComponent implements OnInit {
   handleNotificationClick(item: NotificationItem): void {
     this.app.markNotificationRead(item.id);
     this.notifOpen.set(false);
-    if (item.kind === 'stock') {
+    if (item.kind === 'license') {
+      this.app.navigate('activation');
+    } else if (item.kind === 'stock') {
       this.app.navigate('products', {
         search: item.barcode,
         productStatus: 'low',

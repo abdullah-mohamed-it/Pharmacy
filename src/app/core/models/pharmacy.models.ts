@@ -56,7 +56,8 @@ export type ViewId =
   | 'units'
   | 'tax-types'
   | 'integrations'
-  | 'backup';
+  | 'backup'
+  | 'activation';
 
 export interface ProductBarcode {
   id: string;
@@ -445,6 +446,63 @@ export interface RoleDef {
   active: boolean;
 }
 
+export interface BrandLogosConfig {
+  loadingLogo?: string;
+  faviconLogo?: string;
+  sidebarLogo?: string;
+  loginLogo?: string;
+  printLogo?: string;
+}
+
+export interface LicenseHistoryEntry {
+  id: string;
+  date: string;
+  action: 'activated' | 'renewed' | 'trial_started' | 'plan_changed' | 'expired';
+  plan: 'trial' | 'basic' | 'pro' | 'enterprise';
+  licenseKey: string;
+  expiryDate: string;
+  note: string;
+}
+
+export interface LicenseActivationState {
+  status: 'active' | 'trial' | 'expired' | 'suspended';
+  plan: 'trial' | 'basic' | 'pro' | 'enterprise';
+  licenseKey: string;
+  pharmacyName: string;
+  branchName: string;
+  ownerName: string;
+  phone: string;
+  city: string;
+  maxBranches: number;
+  maxUsers: number;
+  issuedAt: string;
+  activatedAt: string;
+  expiryDate: string;
+  deviceId: string;
+  lastCheckedAt: string;
+  history: LicenseHistoryEntry[];
+}
+
+export interface LicenseClient {
+  id: string;
+  pharmacyName: string;
+  ownerName: string;
+  phone: string;
+  email?: string;
+  city: string;
+  branchName: string;
+  plan: 'trial' | 'basic' | 'pro' | 'enterprise';
+  status: 'active' | 'trial' | 'expired' | 'suspended';
+  licenseKey: string;
+  deviceId: string;
+  maxBranches: number;
+  maxUsers: number;
+  issuedAt: string;
+  expiryDate: string;
+  pricePaid: number;
+  notes?: string;
+}
+
 export interface StoreSettings {
   country: CountryCode;
   storeNameAr: string;
@@ -464,6 +522,8 @@ export interface StoreSettings {
   loginBgImage?: string;
   requireReturnPin?: boolean;
   returnPin?: string;
+  licenseWarningDays?: number;
+  logos?: BrandLogosConfig;
 }
 
 export interface HeldCart {
@@ -582,4 +642,6 @@ export interface PharmacyState {
   invoiceMessaging: Record<CountryCode, InvoiceMessagingConfig>;
   autoBackup: AutoBackupConfig;
   backupHistory: BackupSnapshot[];
+  licenseState?: LicenseActivationState;
+  vendorClients?: LicenseClient[];
 }

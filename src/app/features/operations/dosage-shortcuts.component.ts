@@ -6,6 +6,7 @@ import { AppStateService } from '../../core/services/app-state.service';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
@@ -28,7 +29,7 @@ import {
   selector: 'app-dosage-shortcuts',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, PaginationComponent, StatusLabelComponent, SearchLookupButtonComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -57,7 +58,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('ابحث بالاختصار أو التعليمات...', 'Search shortcut or text...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -83,7 +84,7 @@ import {
               </tr>
             </thead>
             <tbody>
-              @for (d of filtered(); track d.id) {
+              @for (d of paged(); track d.id) {
                 <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                   <td [class]="tableTdCls + ' font-data text-xs'">{{ d.code }}</td>
                   <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#84CFFF]'">{{ d.shortcut }}</td>
@@ -112,6 +113,13 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="filtered().length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event)"
+        />
       </div>
 
       <app-modal [open]="open()" (closed)="open.set(false)" [title]="editingId() ? app.t('تعديل اختصار الجرعة', 'Edit Shortcut') : app.t('إضافة اختصار جرعة', 'New Dosage Shortcut')" size="sm">
@@ -175,6 +183,8 @@ export class DosageShortcutsComponent {
   readonly app = inject(AppStateService);
   readonly open = signal(false);
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly confirmDelete = signal<DosageShortcut | null>(null);
   readonly previewTarget = signal<DosageShortcut | null>(null);
@@ -201,6 +211,14 @@ export class DosageShortcutsComponent {
     return this.app.state().dosageShortcuts.filter(
       (d) => !q || d.shortcut.toLowerCase().includes(q) || d.textAr.toLowerCase().includes(q) || d.textEn.toLowerCase().includes(q)
     );
+  });
+  readonly paged = computed(() => {
+    const list = this.filtered();
+    const size = this.pageSize();
+    const maxPage = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(this.page(), maxPage);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
   });
 
   readonly dosageLookupItems = computed<PickerItem[]>(() =>

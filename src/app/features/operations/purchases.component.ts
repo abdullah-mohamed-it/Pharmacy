@@ -14,6 +14,7 @@ import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { DatePickerComponent } from '../../shared/components/date-picker.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import {
   btnDangerCls,
   btnPrimaryCls,
@@ -75,6 +76,7 @@ const HELD_KEY = 'artech_held_purchases_v1';
     PageHeaderComponent,
     DatePickerComponent,
     StatusLabelComponent,
+    PaginationComponent,
   ],
   template: `
     @if (mode() === 'list') {
@@ -114,16 +116,16 @@ const HELD_KEY = 'artech_held_purchases_v1';
             <span class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none text-[#737686]">
               <lucide-icon name="Search" [size]="16" class="flex items-center" />
             </span>
-            <input type="text" [ngModel]="search()" (ngModelChange)="search.set($event)" [placeholder]="app.t('بحث برقم الفاتورة أو اسم المورد...', 'Search invoice # or supplier...')" [class]="inputIconCls + ' pe-11'" />
+            <input type="text" [ngModel]="search()" (ngModelChange)="search.set($event); page.set(1)" [placeholder]="app.t('بحث برقم الفاتورة أو اسم المورد...', 'Search invoice # or supplier...')" [class]="inputIconCls + ' pe-11'" />
             <div class="absolute inset-y-0 end-1.5 flex items-center">
               <app-search-lookup-button
                 [items]="purchaseLookupItems()"
                 [title]="app.t('بحث شامل في فواتير المشتريات', 'Browse Purchase Invoices')"
-                (picked)="search.set($event.label)"
+                (picked)="search.set($event.label); page.set(1)"
               />
             </div>
           </div>
-          <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" [class]="inputCls + ' sm:w-52'">
+          <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); page.set(1)" [class]="inputCls + ' sm:w-52'">
             <option value="all">{{ app.t('جميع حالات السداد', 'All Statuses') }}</option>
             <option value="paid">{{ app.t('مسددة بالكامل', 'Paid') }}</option>
             <option value="partial">{{ app.t('سداد جزئي', 'Partial') }}</option>
@@ -150,7 +152,7 @@ const HELD_KEY = 'artech_held_purchases_v1';
                 </tr>
               </thead>
               <tbody>
-                @for (pur of filtered(); track pur.id) {
+                @for (pur of pagedPurchases(); track pur.id) {
                   <tr class="odd:bg-transparent even:bg-[#F8FAFD] dark:even:bg-[#191E2B]/40 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-mono font-extrabold text-[#0057D9] dark:text-[#60A5FA] whitespace-nowrap'">{{ pur.number }}</td>
                     <td [class]="tableTdCls + ' font-bold whitespace-nowrap'">
@@ -202,6 +204,13 @@ const HELD_KEY = 'artech_held_purchases_v1';
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filtered().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       </div>
     } @else {
@@ -317,7 +326,7 @@ const HELD_KEY = 'artech_held_purchases_v1';
                         </div>
                       </div>
 
-                      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
+                      <div class="grid grid-cols-3 gap-2.5 items-end">
                         <div>
                           <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('الكمية', 'Qty') }}<span [class]="reqStarCls">*</span></label>
                           <input type="number" min="1" [ngModel]="line.qty" (ngModelChange)="updateLine(idx, 'qty', +$event || 1)" [class]="inputCls + ' py-1.5 text-xs font-mono font-bold text-center'" />
@@ -330,13 +339,15 @@ const HELD_KEY = 'artech_held_purchases_v1';
                           <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('التشغيلة', 'Batch #') }}</label>
                           <input type="text" [ngModel]="line.batchNumber" (ngModelChange)="updateLine(idx, 'batchNumber', $event)" [class]="inputCls + ' py-1.5 text-xs font-mono'" />
                         </div>
+                      </div>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
                         <div>
-                          <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('الإنتاج', 'Production') }}<span [class]="reqStarCls">*</span></label>
-                          <app-date-picker [value]="line.productionDate" (valueChange)="updateLine(idx, 'productionDate', $event)" [compact]="true" />
+                          <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('تاريخ الإنتاج', 'Production Date') }}<span [class]="reqStarCls">*</span></label>
+                          <app-date-picker [value]="line.productionDate" (valueChange)="updateLine(idx, 'productionDate', $event)" />
                         </div>
                         <div>
-                          <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('الانتهاء', 'Expiry') }}<span [class]="reqStarCls">*</span></label>
-                          <app-date-picker [value]="line.expiryDate" (valueChange)="updateLine(idx, 'expiryDate', $event)" [compact]="true" [invalid]="isLineDateInvalid(line)" />
+                          <label class="text-[10px] font-bold text-[#64748B]">{{ app.t('تاريخ الانتهاء', 'Expiry Date') }}<span [class]="reqStarCls">*</span></label>
+                          <app-date-picker [value]="line.expiryDate" (valueChange)="updateLine(idx, 'expiryDate', $event)" [invalid]="isLineDateInvalid(line)" />
                         </div>
                       </div>
                       <app-shelf-life-badge [productionDate]="line.productionDate" [expiryDate]="line.expiryDate" [compact]="true" />
@@ -718,6 +729,8 @@ export class PurchasesComponent {
   readonly todayStr = todayISO();
   readonly search = signal('');
   readonly statusFilter = signal('all');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly previewInv = signal<PurchaseInvoice | null>(null);
   readonly confirmDelete = signal<PurchaseInvoice | null>(null);
@@ -775,6 +788,11 @@ export class PurchasesComponent {
         (p.supplierInvoiceRef?.toLowerCase().includes(q) ?? false)
       );
     });
+  });
+
+  readonly pagedPurchases = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   readonly supplierPickerItems = computed<PickerItem[]>(() =>

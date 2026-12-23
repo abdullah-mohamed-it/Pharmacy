@@ -6,6 +6,7 @@ import { AppStateService } from '../../core/services/app-state.service';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
@@ -41,6 +42,7 @@ const AVATAR_TONES = [
     FormsModule,
     LucideAngularModule,
     PageHeaderComponent,
+    PaginationComponent,
     KpiCardComponent,
     StatusLabelComponent,
     ModalComponent,
@@ -101,7 +103,7 @@ const AVATAR_TONES = [
           <input
             type="text"
             [ngModel]="search()"
-            (ngModelChange)="search.set($event)"
+            (ngModelChange)="search.set($event); page.set(1)"
             [placeholder]="app.t('ابحث بالاسم أو البريد الإلكتروني أو الفرع...', 'Search by name, email or branch...')"
             [class]="inputIconCls + ' pe-11'"
           />
@@ -109,17 +111,17 @@ const AVATAR_TONES = [
             <app-search-lookup-button
               [items]="userLookupItems()"
               [title]="app.t('دليل البحث في المستخدمين', 'Browse Users')"
-              (picked)="search.set($event.label)"
+              (picked)="search.set($event.label); page.set(1)"
             />
           </div>
         </div>
-        <select [ngModel]="roleFilter()" (ngModelChange)="roleFilter.set($event)" [class]="inputCls + ' md:w-52'">
+        <select [ngModel]="roleFilter()" (ngModelChange)="roleFilter.set($event); page.set(1)" [class]="inputCls + ' md:w-52'">
           <option value="all">{{ app.t('كل الأدوار الوظيفية', 'All Roles') }}</option>
           @for (r of app.state().roles; track r.id) {
             <option [value]="r.id">{{ app.t(r.nameAr, r.nameEn) }}</option>
           }
         </select>
-        <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" [class]="inputCls + ' md:w-44'">
+        <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); page.set(1)" [class]="inputCls + ' md:w-44'">
           <option value="all">{{ app.t('كل الحالات', 'All Statuses') }}</option>
           <option value="active">{{ app.t('نشط فقط', 'Active Only') }}</option>
           <option value="disabled">{{ app.t('معطّل فقط', 'Disabled Only') }}</option>
@@ -149,7 +151,7 @@ const AVATAR_TONES = [
                   </td>
                 </tr>
               } @else {
-                @for (u of filteredUsers(); track u.id; let i = $index) {
+                @for (u of pagedUsers(); track u.id; let i = $index) {
                   <tr class="hover:bg-[#F4F6FC]/70 dark:hover:bg-[#1D2230]/60 transition-colors">
                     <td [class]="tableTdCls">
                       <div class="flex items-center gap-3 min-w-[200px]">
@@ -243,6 +245,13 @@ const AVATAR_TONES = [
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="filteredUsers().length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event)"
+        />
       </div>
 
       <!-- Add / Edit User Modal -->
@@ -508,6 +517,8 @@ export class UsersComponent {
   readonly search = signal('');
   readonly roleFilter = signal('all');
   readonly statusFilter = signal<'all' | 'active' | 'disabled'>('all');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
 
   readonly formOpen = signal(false);
   readonly editingId = signal<string | null>(null);
@@ -553,6 +564,15 @@ export class UsersComponent {
         u.branch.toLowerCase().includes(q)
       );
     });
+  });
+
+  readonly pagedUsers = computed(() => {
+    const list = this.filteredUsers();
+    const size = this.pageSize();
+    const maxPage = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(this.page(), maxPage);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
   });
 
   readonly userLookupItems = computed<PickerItem[]>(() =>

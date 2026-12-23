@@ -6,6 +6,7 @@ import { AppStateService } from '../../core/services/app-state.service';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { downloadJson, exportToExcel } from '../../shared/utils/format';
 import {
@@ -22,7 +23,7 @@ import {
   selector: 'app-backup',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, PaginationComponent, StatusLabelComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -256,7 +257,7 @@ import {
                 </tr>
               </thead>
               <tbody>
-                @for (b of backups(); track b.id) {
+                @for (b of pagedBackups(); track b.id) {
                   <tr>
                     <td [class]="tableTdCls">
                       <div class="font-semibold text-[#191B23] dark:text-[#E1E2ED]">{{ b.label }}</div>
@@ -309,6 +310,13 @@ import {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="backups().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         }
       </div>
 
@@ -361,6 +369,8 @@ export class BackupComponent {
   readonly app = inject(AppStateService);
   readonly confirmRestoreTarget = signal<BackupSnapshot | null>(null);
   readonly resetModalOpen = signal(false);
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
 
   scheduleForm: AutoBackupConfig = { ...this.app.state().autoBackup };
 
@@ -383,6 +393,14 @@ export class BackupComponent {
   readonly tableTdCls = tableTdCls;
 
   readonly backups = computed(() => this.app.state().backupHistory || []);
+  readonly pagedBackups = computed(() => {
+    const list = this.backups();
+    const size = this.pageSize();
+    const maxPage = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(this.page(), maxPage);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
+  });
 
   readonly currentSizeKb = computed(() => {
     const s = { ...this.app.state(), backupHistory: [] };

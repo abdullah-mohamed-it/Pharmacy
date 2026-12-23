@@ -6,11 +6,15 @@ import {
   AppUser,
   AutoBackupConfig,
   BackupSnapshot,
+  BrandLogosConfig,
   CountryCode,
   HeldCart,
   InvoiceItem,
   InvoiceMessagingConfig,
   Language,
+  LicenseActivationState,
+  LicenseClient,
+  LicenseHistoryEntry,
   NavIntent,
   PharmacyState,
   Product,
@@ -35,12 +39,19 @@ import {
 } from '../data/integrations-data';
 import { COUNTRY_PROFILES, CountryProfile } from '../data/country-profiles';
 import {
+  ARTECH_LOGO_URL,
   nowTimeHHMM,
   nowTimestamp,
   setActiveCurrency,
   todayISO,
   uid,
 } from '../../shared/utils/format';
+import {
+  daysUntilISO,
+  defaultLicenseState,
+  defaultVendorClients,
+  verifySignedKey,
+} from '../../shared/utils/license';
 
 const STORAGE_KEY = 'artech_pharmacy_db_v1';
 const UI_KEY = 'artech_pharmacy_ui_v1';
@@ -121,6 +132,41 @@ export class AppStateService {
     return COUNTRY_PROFILES[code] || COUNTRY_PROFILES.EG;
   });
 
+  readonly brandingLogos = computed(() => {
+    const custom = this.state().storeSettings?.logos || {};
+    return {
+      loadingLogo: custom.loadingLogo || ARTECH_LOGO_URL,
+      faviconLogo: custom.faviconLogo || 'assets/aistudio/Glossy_ARTech_Blue_Emblem_Logo-3_7d316401.png',
+      sidebarLogo: custom.sidebarLogo || ARTECH_LOGO_URL,
+      loginLogo: custom.loginLogo || ARTECH_LOGO_URL,
+      printLogo: custom.printLogo || ARTECH_LOGO_URL,
+    };
+  });
+
+  readonly licenseState = computed<LicenseActivationState>(() => {
+    const s = this.state();
+    return s.licenseState || defaultLicenseState(s.storeSettings?.storeNameAr, s.storeSettings?.branchName);
+  });
+
+  readonly vendorClients = computed<LicenseClient[]>(() => {
+    const list = this.state().vendorClients;
+    return Array.isArray(list) ? list : defaultVendorClients();
+  });
+
+  readonly licenseWarningDays = computed<number>(() => {
+    const val = Number(this.state().storeSettings?.licenseWarningDays);
+    return Number.isFinite(val) && val > 0 ? val : 30;
+  });
+
+  readonly licenseDaysLeft = computed<number>(() => daysUntilISO(this.licenseState().expiryDate));
+  readonly isLicenseExpired = computed<boolean>(
+    () => this.licenseState().status === 'expired' || this.licenseState().status === 'suspended' || this.licenseDaysLeft() <= 0
+  );
+  readonly isLicenseExpiringSoon = computed<boolean>(() => {
+    const left = this.licenseDaysLeft();
+    return !this.isLicenseExpired() && left > 0 && left <= this.licenseWarningDays();
+  });
+
   constructor() {
     effect(() => {
       const s = this.state();
@@ -139,6 +185,11 @@ export class AppStateService {
       } else {
         html.classList.remove('dark');
       }
+    });
+
+    effect(() => {
+      const favUrl = this.brandingLogos().faviconLogo;
+      this.syncFavicon(favUrl);
     });
 
     const onBeforeUnload = () => this.flushPendingSaves();
@@ -295,6 +346,50 @@ export class AppStateService {
         if (!Array.isArray(merged.backupHistory)) {
           merged.backupHistory = [];
         }
+        if (merged.storeSettings.licenseWarningDays == null) {
+          merged.storeSettings = { ...merged.storeSettings, licenseWarningDays: 30 };
+        }
+        if (!merged.storeSettings.logos) {
+          merged.storeSettings = { ...merged.storeSettings, logos: {} };
+        }
+        if (!merged.licenseState) {
+          merged.licenseState = defaultLicenseState(
+            merged.storeSettings.storeNameAr,
+            merged.storeSettings.branchName
+          );
+        }
+        if (!Array.isArray(merged.vendorClients) || merged.vendorClients.length === 0) {
+          merged.vendorClients = defaultVendorClients();
+        }
+        if (!merged.menuItems.some((m) => m.viewId === 'activation')) {
+          merged.menuItems = [
+            ...merged.menuItems,
+            {
+              id: 'mi-settings-activation',
+              viewId: 'activation',
+              groupId: 'settings',
+              labelAr: 'التفعيل',
+              labelEn: 'Activation',
+              icon: 'Key',
+              routePath: 'Settings/Activation',
+              order: 8,
+              visible: true,
+            },
+          ];
+        } else {
+          merged.menuItems = merged.menuItems.map((m) =>
+            m.viewId === 'activation' && m.labelAr === 'التفعيل والترخيص'
+              ? { ...m, labelAr: 'التفعيل', labelEn: 'Activation' }
+              : m
+          );
+        }
+        const adminPerms = merged.rolePermissions?.['admin'];
+        if (Array.isArray(adminPerms) && !adminPerms.includes('activation')) {
+          merged.rolePermissions = {
+            ...merged.rolePermissions,
+            admin: [...adminPerms, 'activation'],
+          };
+        }
         // Migrate old Vite /src/assets/ paths smoothly to Angular assets/
         const bg = merged.storeSettings?.loginBgImage;
         if (bg && (bg.includes('pharmacy_login_bg_1797762198108.jpg') || bg.startsWith('/src/assets/'))) {
@@ -312,7 +407,33 @@ export class AppStateService {
     } catch {
       // Fallback to seed
     }
-    return INITIAL_PHARMACY_STATE;
+    return {
+      ...INITIAL_PHARMACY_STATE,
+      storeSettings: {
+        ...INITIAL_PHARMACY_STATE.storeSettings,
+        licenseWarningDays: 30,
+        logos: {},
+      },
+      licenseState: defaultLicenseState(
+        INITIAL_PHARMACY_STATE.storeSettings.storeNameAr,
+        INITIAL_PHARMACY_STATE.storeSettings.branchName
+      ),
+      vendorClients: defaultVendorClients(),
+    };
+  }
+
+  private syncFavicon(url: string): void {
+    if (typeof document === 'undefined' || !url) return;
+    const rels = ['icon', 'shortcut icon', 'apple-touch-icon'];
+    for (const rel of rels) {
+      let link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = rel;
+        document.head.appendChild(link);
+      }
+      link.href = url;
+    }
   }
 
   private loadUiPrefs(): UiPrefs {
@@ -1822,5 +1943,160 @@ export class AppStateService {
     if (due) {
       this.ngZone.run(() => this.createBackupSnapshot('auto'));
     }
+  }
+
+  // ===== System Brand Logos Control =====
+  updateBrandLogos(patch: Partial<BrandLogosConfig>): void {
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        storeSettings: {
+          ...prev.storeSettings,
+          logos: { ...(prev.storeSettings.logos || {}), ...patch },
+        },
+      }),
+      {
+        action: 'تحديث شعارات النظام',
+        module: 'إعدادات المتجر',
+        details: Object.keys(patch).join(', '),
+        severity: 'info',
+      }
+    );
+    this.notify(this.t('تم تحديث الشعار بنجاح', 'Logo updated successfully'), 'success');
+  }
+
+  resetBrandLogos(): void {
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        storeSettings: {
+          ...prev.storeSettings,
+          logos: {},
+        },
+      }),
+      {
+        action: 'استعادة الشعارات الافتراضية',
+        module: 'إعدادات المتجر',
+        details: 'إعادة تعيين جميع شعارات النظام',
+        severity: 'info',
+      }
+    );
+    this.notify(this.t('تمت استعادة جميع الشعارات الافتراضية', 'All default logos restored'), 'success');
+  }
+
+  // ===== License Activation & Vendor License Management =====
+  activateLicenseKey(rawKey: string): { ok: boolean; message: string } {
+    const cur = this.licenseState();
+    const res = verifySignedKey(rawKey, cur.deviceId);
+    if (!res.valid || !res.plan || !res.expiryDate || !res.normalizedKey) {
+      return {
+        ok: false,
+        message: res.reason || this.t('مفتاح التفعيل غير صالح', 'Invalid activation key'),
+      };
+    }
+
+    const today = todayISO();
+    const isExpiredKey = daysUntilISO(res.expiryDate) <= 0;
+    const entry: LicenseHistoryEntry = {
+      id: uid('lh'),
+      date: today,
+      action: cur.licenseKey === res.normalizedKey ? 'renewed' : cur.plan !== res.plan ? 'plan_changed' : 'activated',
+      plan: res.plan,
+      licenseKey: res.normalizedKey,
+      expiryDate: res.expiryDate,
+      note: isExpiredKey
+        ? 'تم إدخال مفتاح منتهي الصلاحية'
+        : `تفعيل/تجديد الباقة حتى ${res.expiryDate}`,
+    };
+
+    const nextState: LicenseActivationState = {
+      ...cur,
+      status: isExpiredKey ? 'expired' : res.plan === 'trial' ? 'trial' : 'active',
+      plan: res.plan,
+      licenseKey: res.normalizedKey,
+      maxBranches: res.maxBranches ?? cur.maxBranches,
+      maxUsers: res.maxUsers ?? cur.maxUsers,
+      activatedAt: today,
+      expiryDate: res.expiryDate,
+      lastCheckedAt: today,
+      history: [entry, ...(cur.history || [])],
+    };
+
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        licenseState: nextState,
+      }),
+      {
+        action: 'تفعيل مفتاح ترخيص',
+        module: 'التفعيل',
+        details: `${res.normalizedKey} · حتى ${res.expiryDate}`,
+        severity: isExpiredKey ? 'warning' : 'success',
+      }
+    );
+
+    const msg = isExpiredKey
+      ? this.t('تم قراءة المفتاح لكن تاريخ صلاحيته منتهٍ', 'Key recognized, but its expiry date has passed')
+      : this.t(`تم تفعيل الترخيص بنجاح حتى ${res.expiryDate}`, `License activated successfully until ${res.expiryDate}`);
+    this.notify(msg, isExpiredKey ? 'warning' : 'success');
+    return { ok: !isExpiredKey, message: msg };
+  }
+
+  upsertVendorClient(client: LicenseClient): void {
+    const list = this.vendorClients();
+    const exists = list.some((c) => c.id === client.id);
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        vendorClients: exists
+          ? (prev.vendorClients || []).map((c) => (c.id === client.id ? client : c))
+          : [client, ...(prev.vendorClients || defaultVendorClients())],
+      }),
+      {
+        action: exists ? 'تحديث ترخيص عميل' : 'إصدار ترخيص عميل جديد',
+        module: 'لوحة التراخيص',
+        details: `${client.pharmacyName} (${client.plan}) حتى ${client.expiryDate}`,
+        severity: 'success',
+      }
+    );
+    this.notify(
+      this.t(exists ? 'تم تحديث بيانات الترخيص' : 'تم إصدار الترخيص وإضافة العميل', exists ? 'Client license updated' : 'License issued and saved'),
+      'success'
+    );
+  }
+
+  deleteVendorClient(id: string): void {
+    const target = this.vendorClients().find((c) => c.id === id);
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        vendorClients: (prev.vendorClients || defaultVendorClients()).filter((c) => c.id !== id),
+      }),
+      {
+        action: 'حذف سجل ترخيص',
+        module: 'لوحة التراخيص',
+        details: target?.pharmacyName || id,
+        severity: 'warning',
+      }
+    );
+    this.notify(this.t('تم حذف العميل من سجل التراخيص', 'Client removed from license registry'), 'info');
+  }
+
+  setVendorClientStatus(id: string, status: LicenseClient['status']): void {
+    this.updateState(
+      (prev) => ({
+        ...prev,
+        vendorClients: (prev.vendorClients || defaultVendorClients()).map((c) =>
+          c.id === id ? { ...c, status } : c
+        ),
+      }),
+      {
+        action: 'تغيير حالة ترخيص',
+        module: 'لوحة التراخيص',
+        details: `${id} -> ${status}`,
+        severity: status === 'suspended' ? 'warning' : 'info',
+      }
+    );
+    this.notify(this.t('تم تحديث حالة الترخيص', 'License status updated'), 'success');
   }
 }

@@ -146,6 +146,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'units', labelAr: 'وحدات القياس', labelEn: 'Measurement Units', icon: 'Ruler', groupId: 'settings' },
       { id: 'tax-types', labelAr: 'أنواع الضرائب', labelEn: 'Tax Types', icon: 'Receipt', groupId: 'settings' },
       { id: 'backup', labelAr: 'النسخ الاحتياطي والاستعادة', labelEn: 'Backup & Restore', icon: 'Database', groupId: 'settings' },
+      { id: 'activation', labelAr: 'التفعيل', labelEn: 'Activation', icon: 'KeyRound', groupId: 'settings' },
     ],
   },
 ];
@@ -195,6 +196,7 @@ export const ALL_VIEWS_META: Record<ViewId, { labelAr: string; labelEn: string; 
   'store-settings': { labelAr: 'إعدادات المتجر والدولة', labelEn: 'Store Settings', groupAr: 'الإعدادات', groupEn: 'Settings' },
   integrations: { labelAr: 'بوابة التكاملات وواجهات الربط', labelEn: 'API Integrations', groupAr: 'الإعدادات', groupEn: 'Settings' },
   backup: { labelAr: 'النسخ الاحتياطي والاستعادة', labelEn: 'Backup & Restore', groupAr: 'الإعدادات', groupEn: 'Settings' },
+  activation: { labelAr: 'التفعيل', labelEn: 'Activation', groupAr: 'الإعدادات', groupEn: 'Settings' },
   users: { labelAr: 'إدارة المستخدمين', labelEn: 'Users', groupAr: 'المستخدمون', groupEn: 'Users' },
   roles: { labelAr: 'الأدوار الوظيفية', labelEn: 'Job Roles', groupAr: 'الصلاحيات', groupEn: 'Permissions' },
   'activity-log': { labelAr: 'سجل نشاط المستخدمين', labelEn: 'Activity Log', groupAr: 'المستخدمون', groupEn: 'Users' },

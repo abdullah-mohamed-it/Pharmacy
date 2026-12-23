@@ -9,6 +9,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { uid } from '../../shared/utils/format';
 import {
   btnDangerCls,
@@ -28,7 +29,7 @@ import {
   selector: 'app-shelves',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent, PaginationComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -58,7 +59,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('ابحث بكود الرف أو الاسم أو الموقع...', 'Search code, name, or location...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -66,7 +67,7 @@ import {
               <app-search-lookup-button
                 [items]="shelfLookupItems()"
                 [title]="app.t('دليل البحث في الرفوف والمواقع', 'Browse Shelves')"
-                (picked)="search.set($event.label)"
+                (picked)="search.set($event.label); page.set(1)"
               />
             </div>
           </div>
@@ -91,7 +92,7 @@ import {
                   </td>
                 </tr>
               } @else {
-                @for (s of filtered(); track s.id) {
+                @for (s of paged(); track s.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#84CFFF]'">{{ s.code }}</td>
                     <td [class]="tableTdCls + ' font-semibold'">{{ s.nameAr }}</td>
@@ -131,6 +132,7 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination [totalItems]="filtered().length" [page]="page()" [pageSize]="pageSize()" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event)" />
       </div>
 
       <app-modal
@@ -227,6 +229,8 @@ export class ShelvesComponent {
   readonly app = inject(AppStateService);
   readonly open = signal(false);
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly confirmDelete = signal<Shelf | null>(null);
   readonly previewTarget = signal<Shelf | null>(null);
@@ -262,6 +266,10 @@ export class ShelvesComponent {
     return this.app.state().shelves.filter(
       (s) => !q || s.code.toLowerCase().includes(q) || s.nameAr.toLowerCase().includes(q) || s.location.toLowerCase().includes(q)
     );
+  });
+  readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   readonly shelfLookupItems = computed<PickerItem[]>(() =>

@@ -8,12 +8,13 @@ import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { btnPrimaryCls, btnSecondaryCls, cardCls, inputCls, tableTdCls, tableThCls } from '../../shared/utils/ui-classes';
 
 @Component({
   selector: 'app-treasury',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, ExportButtonComponent, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent],
+  imports: [FormsModule, LucideAngularModule, ExportButtonComponent, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, PaginationComponent],
   template: `
     <div class="space-y-5">
       <app-page-header [title]="app.t('يومية الخزينة والحركة النقدية', 'Treasury Journal')">
@@ -38,9 +39,9 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, inputCls, tableTdCls, tableThC
 
       <div [class]="cardCls + ' overflow-hidden'">
         <div class="px-4 py-3 border-b border-[#DFE2F3] dark:border-[#272C3B] flex items-center gap-2">
-          <button type="button" (click)="filterType.set('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" [class]="filterType() === 'all' ? 'bg-[#0057D9] text-white' : 'bg-[#F2F3FE] dark:bg-[#1D2230] text-[#424654] dark:text-[#C3C6D7]'">{{ app.t('الكل', 'All') }}</button>
-          <button type="button" (click)="filterType.set('in')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" [class]="filterType() === 'in' ? 'bg-[#0057D9] text-white' : 'bg-[#F2F3FE] dark:bg-[#1D2230] text-[#424654] dark:text-[#C3C6D7]'">{{ app.t('وارد فقط', 'In Only') }}</button>
-          <button type="button" (click)="filterType.set('out')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" [class]="filterType() === 'out' ? 'bg-[#0057D9] text-white' : 'bg-[#F2F3FE] dark:bg-[#1D2230] text-[#424654] dark:text-[#C3C6D7]'">{{ app.t('صادر فقط', 'Out Only') }}</button>
+          <button type="button" (click)="filterType.set('all'); page.set(1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" [class]="filterType() === 'all' ? 'bg-[#0057D9] text-white' : 'bg-[#F2F3FE] dark:bg-[#1D2230] text-[#424654] dark:text-[#C3C6D7]'">{{ app.t('الكل', 'All') }}</button>
+          <button type="button" (click)="filterType.set('in'); page.set(1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" [class]="filterType() === 'in' ? 'bg-[#0057D9] text-white' : 'bg-[#F2F3FE] dark:bg-[#1D2230] text-[#424654] dark:text-[#C3C6D7]'">{{ app.t('وارد فقط', 'In Only') }}</button>
+          <button type="button" (click)="filterType.set('out'); page.set(1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" [class]="filterType() === 'out' ? 'bg-[#0057D9] text-white' : 'bg-[#F2F3FE] dark:bg-[#1D2230] text-[#424654] dark:text-[#C3C6D7]'">{{ app.t('صادر فقط', 'Out Only') }}</button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full">
@@ -55,7 +56,7 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, inputCls, tableTdCls, tableThC
               </tr>
             </thead>
             <tbody>
-              @for (tr of rows(); track tr.id) {
+              @for (tr of paged(); track tr.id) {
                 <tr>
                   <td [class]="tableTdCls + ' font-data font-bold'">{{ tr.number }}</td>
                   <td [class]="tableTdCls + ' font-data text-xs text-[#737686]'">{{ tr.date }} · {{ tr.time }}</td>
@@ -70,6 +71,7 @@ import { btnPrimaryCls, btnSecondaryCls, cardCls, inputCls, tableTdCls, tableThC
             </tbody>
           </table>
         </div>
+        <app-pagination [totalItems]="rows().length" [page]="page()" [pageSize]="pageSize()" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event)" />
       </div>
 
       <app-modal [open]="open()" (closed)="open.set(false)" [title]="app.t('حركة خزينة يدوية', 'Manual Treasury Entry')" size="sm">
@@ -95,6 +97,8 @@ export class TreasuryComponent {
   readonly app = inject(AppStateService);
   readonly open = signal(false);
   readonly filterType = signal<'all' | 'in' | 'out'>('all');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   type: 'in' | 'out' = 'in';
   amount = '';
   description = '';
@@ -111,6 +115,10 @@ export class TreasuryComponent {
   readonly rows = computed(() => {
     const f = this.filterType();
     return this.app.state().treasury.filter((e) => f === 'all' || e.type === f);
+  });
+  readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
   });
   readonly exportRows = computed(() => this.rows().map((r) => [r.number, r.date, r.type, r.description, r.amount, r.balanceAfter]));
 

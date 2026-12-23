@@ -9,6 +9,7 @@ import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { PrintButtonComponent } from '../../shared/components/print-button.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { formatMoney, nowTimeHHMM, todayISO, uid } from '../../shared/utils/format';
 import {
@@ -32,7 +33,7 @@ import {
   selector: 'app-expenses',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, ExportButtonComponent, PrintButtonComponent, SearchLookupButtonComponent, KpiCardComponent, ModalComponent, PageHeaderComponent],
+  imports: [FormsModule, LucideAngularModule, ExportButtonComponent, PrintButtonComponent, SearchLookupButtonComponent, PaginationComponent, KpiCardComponent, ModalComponent, PageHeaderComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -72,7 +73,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('ابحث بالبيان أو رقم السند...', 'Search description or voucher...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -80,11 +81,11 @@ import {
               <app-search-lookup-button
                 [items]="expenseLookupItems()"
                 [title]="app.t('دليل البحث في المصروفات', 'Browse Expenses')"
-                (picked)="search.set($event.label)"
+                (picked)="search.set($event.label); page.set(1)"
               />
             </div>
           </div>
-          <select [ngModel]="catFilter()" (ngModelChange)="catFilter.set($event)" [class]="inputCls + ' sm:w-48'">
+          <select [ngModel]="catFilter()" (ngModelChange)="catFilter.set($event); page.set(1)" [class]="inputCls + ' sm:w-48'">
             <option value="all">{{ app.t('كل التصنيفات', 'All Categories') }}</option>
             @for (cat of categories; track cat) {
               <option [value]="cat">{{ cat }}</option>
@@ -119,7 +120,7 @@ import {
                   </td>
                 </tr>
               } @else {
-                @for (e of filtered(); track e.id) {
+                @for (e of paged(); track e.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#60A5FA]'">{{ e.number }}</td>
                     <td [class]="tableTdCls + ' font-data text-xs'">{{ e.date }}</td>
@@ -146,6 +147,7 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination [totalItems]="filtered().length" [page]="page()" [pageSize]="pageSize()" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event)" />
       </div>
 
       <app-modal [open]="open()" (closed)="open.set(false)" [title]="editingId() ? app.t('تعديل المصروف', 'Edit Expense') : app.t('تسجيل مصروف جديد', 'Add Expense')" size="sm">
@@ -236,6 +238,8 @@ export class ExpensesComponent {
   readonly open = signal(false);
   readonly search = signal('');
   readonly catFilter = signal('all');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly confirmDelete = signal<ExpenseRecord | null>(null);
   readonly previewTarget = signal<ExpenseRecord | null>(null);
@@ -284,6 +288,10 @@ export class ExpensesComponent {
       const okQ = !q || e.number.toLowerCase().includes(q) || e.description.toLowerCase().includes(q);
       return okC && okQ;
     });
+  });
+  readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
   readonly filteredTotal = computed(() => this.filtered().reduce((s, e) => s + e.amount, 0));
   readonly exportRows = computed(() => this.filtered().map((e) => [e.number, e.date, e.category, e.description, e.amount, e.createdBy]));

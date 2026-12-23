@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { COUNTRY_LIST } from '../../core/data/country-profiles';
-import { CountryCode, InvoiceMessagingConfig, StoreSettings } from '../../core/models/pharmacy.models';
+import { BrandLogosConfig, CountryCode, InvoiceMessagingConfig, StoreSettings } from '../../core/models/pharmacy.models';
 import { AppStateService } from '../../core/services/app-state.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { DEFAULT_LOGIN_BG } from '../../shared/utils/format';
@@ -191,6 +191,19 @@ import {
           </div>
           <div>
             <label class="block text-xs font-semibold mb-1 text-[#424654] dark:text-[#C3C6D7]">
+              {{ app.t('تنبيه قرب انتهاء الترخيص (بالأيام)', 'License Expiry Alert (Days)') }}
+            </label>
+            <input
+              type="number"
+              min="1"
+              max="180"
+              name="licenseWarningDays"
+              [(ngModel)]="form.licenseWarningDays"
+              [class]="inputCls + ' font-data'"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-[#424654] dark:text-[#C3C6D7]">
               {{ app.t('العملة النشطة', 'Active Currency') }}
             </label>
             <div class="px-3 py-2 text-sm rounded-lg border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F4F6FC] dark:bg-[#0F131D] text-[#191B23] dark:text-[#E1E2ED] font-semibold">
@@ -253,6 +266,108 @@ import {
               <span>{{ app.t('حفظ إعداد المرتجعات', 'Save Return PIN') }}</span>
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- System Logos Control Center (5 Slots) -->
+      <div [class]="cardCls + ' p-5 sm:p-6 space-y-5'">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold flex items-center gap-2 text-[#191B23] dark:text-[#E1E2ED]">
+              <lucide-icon name="Palette" [size]="18" class="text-[#0057D9]" />
+              <span>{{ app.t('التحكم في جميع شعارات النظام', 'System Logos Control Center') }}</span>
+            </h2>
+            <p class="text-xs text-[#737686] mt-0.5">
+              {{
+                app.t(
+                  'يمكنك تخصيص كل شعار بشكل مستقل (شاشة التحميل، أيقونة المتصفح، القائمة الجانبية، تسجيل الدخول، الفواتير والتقارير) أو تطبيق شعار واحد على الجميع.',
+                  'Customize each logo slot independently (loading screen, browser favicon, sidebar, login screen, reports & invoices) or apply one across all slots.'
+                )
+              }}
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" (click)="masterLogoInput.click()" [class]="btnPrimaryCls + ' text-xs'">
+              <lucide-icon name="UploadCloud" [size]="15" />
+              <span>{{ app.t('تطبيق شعار واحد للكل', 'Apply One to All') }}</span>
+            </button>
+            <input
+              #masterLogoInput
+              type="file"
+              accept="image/*"
+              class="hidden"
+              (change)="handleLogoUpload($event, 'all')"
+            />
+            <button type="button" (click)="resetAllLogos()" [class]="btnSecondaryCls + ' text-xs'">
+              <lucide-icon name="RotateCcw" [size]="14" />
+              <span>{{ app.t('استعادة جميع الافتراضيات', 'Reset All') }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5">
+          @for (slot of logoSlots; track slot.key) {
+            <div class="rounded-xl border border-[#DFE2F3] dark:border-[#272C3B] bg-[#F8FAFD] dark:bg-[#0F131D] p-3.5 flex flex-col gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                    {{ app.t(slot.titleAr, slot.titleEn) }}
+                  </div>
+                  <div class="text-[10px] text-[#737686] mt-0.5 leading-snug">
+                    {{ app.t(slot.hintAr, slot.hintEn) }}
+                  </div>
+                </div>
+                @if (hasCustomLogo(slot.key)) {
+                  <span class="px-1.5 py-0.5 rounded bg-[#0057D9]/15 text-[#0057D9] dark:text-[#60A5FA] text-[9px] font-bold shrink-0">
+                    {{ app.t('مخصص', 'Custom') }}
+                  </span>
+                }
+              </div>
+
+              <div
+                class="h-20 rounded-lg border border-dashed border-[#CBD5E1] dark:border-[#323747] flex items-center justify-center p-2 overflow-hidden"
+                [class]="slot.darkPreview ? 'bg-[#061A4D]' : 'bg-white'"
+              >
+                <img
+                  [src]="previewLogo(slot.key)"
+                  [alt]="slot.titleEn"
+                  class="max-h-full max-w-full object-contain"
+                  [class]="slot.key === 'faviconLogo' ? 'w-10 h-10 rounded-md' : ''"
+                />
+              </div>
+
+              <div class="flex items-center gap-1.5 mt-auto">
+                <label class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-[#0057D9] hover:bg-[#0041A7] text-white text-[11px] font-bold cursor-pointer transition-colors">
+                  <lucide-icon name="Upload" [size]="12" />
+                  <span>{{ app.t('رفع شعار', 'Upload') }}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    class="hidden"
+                    (change)="handleLogoUpload($event, slot.key)"
+                  />
+                </label>
+                @if (hasCustomLogo(slot.key)) {
+                  <button
+                    type="button"
+                    (click)="applySlotToAll(slot.key)"
+                    class="w-7 h-7 rounded-lg border border-[#0057D9]/30 bg-[#0057D9]/10 text-[#0057D9] dark:text-[#60A5FA] hover:bg-[#0057D9] hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                    [title]="app.t('تطبيق على جميع المواضع', 'Apply to all slots')"
+                  >
+                    <lucide-icon name="Copy" [size]="12" />
+                  </button>
+                  <button
+                    type="button"
+                    (click)="resetLogoSlot(slot.key)"
+                    class="w-7 h-7 rounded-lg border border-[#DFE2F3] dark:border-[#323747] bg-white dark:bg-[#1D2230] text-[#737686] hover:text-[#BA1A1A] hover:border-[#BA1A1A]/40 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                    [title]="app.t('استعادة الافتراضي', 'Reset default')"
+                  >
+                    <lucide-icon name="RotateCcw" [size]="12" />
+                  </button>
+                }
+              </div>
+            </div>
+          }
         </div>
       </div>
 
@@ -426,8 +541,27 @@ import {
         </div>
       </div>
 
-      <!-- Quick Links to Integrations & Full Backup Center -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Quick Links to Integrations, Backup & License Activation -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <button
+          type="button"
+          (click)="app.navigate('activation')"
+          [class]="cardCls + ' p-5 text-start flex items-center justify-between gap-4 hover:border-[#D97706]/50 transition-colors cursor-pointer'"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-[#D97706]/10 text-[#B45309] dark:bg-[#D97706]/25 dark:text-[#FCD34D] flex items-center justify-center shrink-0">
+              <lucide-icon name="Key" [size]="20" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-[#191B23] dark:text-[#E1E2ED]">{{ app.t('التفعيل', 'Activation') }}</div>
+              <div class="text-xs text-[#737686] truncate">
+                {{ app.t('متبقي ' + app.licenseDaysLeft() + ' يوم على الاشتراك', app.licenseDaysLeft() + ' days remaining') }}
+              </div>
+            </div>
+          </div>
+          <lucide-icon [name]="app.lang() === 'ar' ? 'ChevronLeft' : 'ChevronRight'" [size]="18" class="text-[#737686] shrink-0" />
+        </button>
+
         <button
           type="button"
           (click)="app.navigate('integrations')"
@@ -479,9 +613,29 @@ export class StoreSettingsComponent implements OnInit {
   readonly btnSecondaryCls = btnSecondaryCls;
   readonly btnDangerCls = btnDangerCls;
 
+  readonly logoSlots: Array<{
+    key: keyof BrandLogosConfig;
+    titleAr: string;
+    titleEn: string;
+    hintAr: string;
+    hintEn: string;
+    darkPreview?: boolean;
+  }> = [
+    { key: 'loadingLogo', titleAr: 'شاشة التحميل', titleEn: 'Loading Screen', hintAr: 'يظهر عند التنقل بين الشاشات', hintEn: 'Shown on screen load', darkPreview: true },
+    { key: 'faviconLogo', titleAr: 'أيقونة المتصفح', titleEn: 'Favicon', hintAr: 'أيقونة تبويب المتصفح', hintEn: 'Browser tab icon' },
+    { key: 'sidebarLogo', titleAr: 'القائمة الجانبية', titleEn: 'Sidebar', hintAr: 'أعلى القائمة الجانبية', hintEn: 'Top of sidebar', darkPreview: true },
+    { key: 'loginLogo', titleAr: 'شاشة تسجيل الدخول', titleEn: 'Login Screen', hintAr: 'أعلى نموذج الدخول', hintEn: 'Above login form' },
+    { key: 'printLogo', titleAr: 'الفواتير والتقارير', titleEn: 'Reports & Invoices', hintAr: 'في الطباعة والإيصالات وPDF', hintEn: 'Thermal, A4 & reports' },
+  ];
+
   ngOnInit(): void {
     const st = this.app.state().storeSettings;
-    this.form = { ...st, returnPin: st.returnPin || '1234', requireReturnPin: !!st.requireReturnPin };
+    this.form = {
+      ...st,
+      returnPin: st.returnPin || '1234',
+      requireReturnPin: !!st.requireReturnPin,
+      licenseWarningDays: st.licenseWarningDays ?? 30,
+    };
     const code = st.country || 'EG';
     this.msgCountry.set(code);
     this.msgForm = { ...this.app.state().invoiceMessaging[code] };
@@ -513,7 +667,76 @@ export class StoreSettingsComponent implements OnInit {
 
   handleSave(): void {
     this.form.nearExpiryDaysThreshold = Number(this.form.nearExpiryDaysThreshold) || 45;
+    this.form.licenseWarningDays = Math.max(1, Number(this.form.licenseWarningDays) || 30);
     this.app.saveStoreSettings({ ...this.form });
+  }
+
+  hasCustomLogo(slot: keyof BrandLogosConfig): boolean {
+    return Boolean(this.app.state().storeSettings?.logos?.[slot]);
+  }
+
+  previewLogo(slot: keyof BrandLogosConfig): string {
+    return this.app.brandingLogos()[slot];
+  }
+
+  handleLogoUpload(event: Event, target: keyof BrandLogosConfig | 'all'): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.app.notify(this.app.t('يرجى اختيار ملف صورة صالح', 'Please select a valid image file'), 'warning');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = target === 'faviconLogo' ? 128 : 420;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/png', 0.9);
+        if (target === 'all') {
+          this.app.updateBrandLogos({
+            loadingLogo: dataUrl,
+            faviconLogo: dataUrl,
+            sidebarLogo: dataUrl,
+            loginLogo: dataUrl,
+            printLogo: dataUrl,
+          });
+        } else {
+          this.app.updateBrandLogos({ [target]: dataUrl });
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+
+  applySlotToAll(slot: keyof BrandLogosConfig): void {
+    const val = this.app.state().storeSettings?.logos?.[slot];
+    if (!val) return;
+    this.app.updateBrandLogos({
+      loadingLogo: val,
+      faviconLogo: val,
+      sidebarLogo: val,
+      loginLogo: val,
+      printLogo: val,
+    });
+  }
+
+  resetLogoSlot(slot: keyof BrandLogosConfig): void {
+    this.app.updateBrandLogos({ [slot]: undefined });
+  }
+
+  resetAllLogos(): void {
+    this.app.resetBrandLogos();
   }
 
   handleBgUpload(event: Event): void {

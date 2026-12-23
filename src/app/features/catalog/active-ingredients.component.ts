@@ -9,6 +9,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { uid } from '../../shared/utils/format';
 import {
   btnDangerCls,
@@ -28,7 +29,7 @@ import {
   selector: 'app-active-ingredients',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent, PaginationComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -58,7 +59,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('ابحث بالمادة الفعالة أو التصنيف العلاجي...', 'Search ingredient or class...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -66,7 +67,7 @@ import {
               <app-search-lookup-button
                 [items]="ingredientLookupItems()"
                 [title]="app.t('دليل البحث في المواد الفعالة', 'Browse Active Ingredients')"
-                (picked)="search.set($event.label)"
+                (picked)="search.set($event.label); page.set(1)"
               />
             </div>
           </div>
@@ -91,7 +92,7 @@ import {
                   </td>
                 </tr>
               } @else {
-                @for (ing of filtered(); track ing.id) {
+                @for (ing of paged(); track ing.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-semibold font-data text-xs sm:text-sm'">{{ ing.name }}</td>
                     <td [class]="tableTdCls">{{ ing.therapeuticClass }}</td>
@@ -129,6 +130,7 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination [totalItems]="filtered().length" [page]="page()" [pageSize]="pageSize()" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event)" />
       </div>
 
       <app-modal
@@ -230,6 +232,8 @@ export class ActiveIngredientsComponent {
   readonly app = inject(AppStateService);
   readonly open = signal(false);
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly confirmDelete = signal<ActiveIngredient | null>(null);
   readonly previewTarget = signal<ActiveIngredient | null>(null);
@@ -263,6 +267,10 @@ export class ActiveIngredientsComponent {
     return this.app.state().activeIngredients.filter(
       (i) => !q || i.name.toLowerCase().includes(q) || i.therapeuticClass.toLowerCase().includes(q)
     );
+  });
+  readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   readonly ingredientLookupItems = computed<PickerItem[]>(() =>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { AppStateService } from '../../core/services/app-state.service';
 import { ARTECH_ICON_DARK_URL, ARTECH_LOGO_DARK_URL, ARTECH_LOGO_URL } from '../utils/format';
 
@@ -16,7 +16,7 @@ import { ARTECH_ICON_DARK_URL, ARTECH_LOGO_DARK_URL, ARTECH_LOGO_URL } from '../
       </div>
     } @else if (variant() === 'icon') {
       <img
-        [src]="iconDarkUrl"
+        [src]="resolvedIconUrl()"
         alt="ARTech"
         referrerpolicy="no-referrer"
         (error)="errored.set(true)"
@@ -25,7 +25,7 @@ import { ARTECH_ICON_DARK_URL, ARTECH_LOGO_DARK_URL, ARTECH_LOGO_URL } from '../
       />
     } @else if (forceLight() || onLightSurface()) {
       <img
-        [src]="forceLight() || app.theme() !== 'dark' ? lightLogoUrl : darkLogoUrl"
+        [src]="resolvedLightUrl()"
         alt="ARTech Pharmacy System"
         referrerpolicy="no-referrer"
         (error)="errored.set(true)"
@@ -34,7 +34,7 @@ import { ARTECH_ICON_DARK_URL, ARTECH_LOGO_DARK_URL, ARTECH_LOGO_URL } from '../
       />
     } @else {
       <img
-        [src]="darkLogoUrl"
+        [src]="resolvedDarkUrl()"
         alt="ARTech"
         referrerpolicy="no-referrer"
         (error)="errored.set(true)"
@@ -48,13 +48,29 @@ export class BrandLogoComponent {
   readonly app = inject(AppStateService);
   readonly size = input<'badge' | 'sm' | 'md' | 'lg'>('md');
   readonly variant = input<'full' | 'icon'>('full');
+  readonly slot = input<'sidebar' | 'login' | 'loading' | 'print'>('sidebar');
   readonly onLightSurface = input<boolean>(false);
   readonly forceLight = input<boolean>(false);
   readonly imgClass = input<string>('');
   readonly errored = signal(false);
-  readonly lightLogoUrl = ARTECH_LOGO_URL;
-  readonly darkLogoUrl = ARTECH_LOGO_DARK_URL;
-  readonly iconDarkUrl = ARTECH_ICON_DARK_URL;
+
+  private readonly customSlotUrl = computed(() => {
+    const raw = this.app.state().storeSettings?.logos;
+    if (!raw) return '';
+    const s = this.slot();
+    if (s === 'login') return raw.loginLogo || '';
+    if (s === 'loading') return raw.loadingLogo || '';
+    if (s === 'print') return raw.printLogo || '';
+    return raw.sidebarLogo || '';
+  });
+
+  readonly resolvedIconUrl = computed(() => this.customSlotUrl() || ARTECH_ICON_DARK_URL);
+  readonly resolvedLightUrl = computed(() => {
+    const custom = this.customSlotUrl();
+    if (custom) return custom;
+    return this.forceLight() || this.app.theme() !== 'dark' ? ARTECH_LOGO_URL : ARTECH_LOGO_DARK_URL;
+  });
+  readonly resolvedDarkUrl = computed(() => this.customSlotUrl() || ARTECH_LOGO_DARK_URL);
 
   fallbackClasses(): string {
     const s = this.size();

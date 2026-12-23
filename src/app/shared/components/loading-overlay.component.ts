@@ -27,7 +27,7 @@ import { ARTECH_LOGO_URL } from '../utils/format';
             ></div>
             <div class="w-[68px] h-[68px] rounded-[18px] bg-white p-1.5 shadow-[0_8px_24px_rgba(0,102,255,0.28)] flex items-center justify-center overflow-hidden">
               <img
-                [src]="logoUrl"
+                [src]="app.brandingLogos().loadingLogo"
                 alt="ARTech"
                 class="w-full h-full max-w-full max-h-full object-contain"
               />

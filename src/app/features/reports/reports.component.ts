@@ -10,6 +10,7 @@ import { ChartCanvasComponent } from '../../shared/components/chart-canvas.compo
 import { ExportButtonComponent } from '../../shared/components/export-button.component';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { PrintButtonComponent } from '../../shared/components/print-button.component';
 import { EntityPickerComponent, PickerItem } from '../../shared/components/entity-picker.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
@@ -45,6 +46,7 @@ interface ItemMovementRow {
     FormsModule,
     LucideAngularModule,
     PageHeaderComponent,
+    PaginationComponent,
     KpiCardComponent,
     ExportButtonComponent,
     PrintButtonComponent,
@@ -177,7 +179,7 @@ interface ItemMovementRow {
                       </td>
                     </tr>
                   } @else {
-                    @for (c of categoryData(); track c.id) {
+                    @for (c of pagedCategoryData(); track c.id) {
                       <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                         <td [class]="tableTdCls + ' font-semibold'">
                           <div>{{ c.name }}</div>
@@ -203,6 +205,13 @@ interface ItemMovementRow {
                 </tbody>
               </table>
             </div>
+            <app-pagination
+              [totalItems]="categoryData().length"
+              [page]="catPage()"
+              [pageSize]="catPageSize()"
+              (pageChange)="catPage.set($event)"
+              (pageSizeChange)="catPageSize.set($event)"
+            />
           </div>
         </div>
 
@@ -224,7 +233,7 @@ interface ItemMovementRow {
               <input
                 type="text"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="searchQuery.set($event); page.set(1)"
                 [placeholder]="app.t('ابحث باسم الصنف...', 'Search product...')"
                 [class]="inputIconCls + ' pe-11'"
               />
@@ -233,7 +242,7 @@ interface ItemMovementRow {
                   [items]="reportLookupItems()"
                   [title]="app.t('دليل البحث في التقرير', 'Browse Report Records')"
                   [allowBarcodeScan]="true"
-                  (picked)="searchQuery.set($event.label)"
+                  (picked)="searchQuery.set($event.label); page.set(1)"
                 />
               </div>
             </div>
@@ -251,10 +260,10 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (it of filteredTopProfit(); track it.productId; let idx = $index) {
+                @for (it of pagedTopProfit(); track it.productId; let idx = $index) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls">
-                      <span [class]="rankBadgeCls(idx)">{{ idx + 1 }}</span>
+                      <span [class]="rankBadgeCls(pageOffset() + idx)">{{ pageOffset() + idx + 1 }}</span>
                     </td>
                     <td [class]="tableTdCls + ' font-semibold'">{{ it.name }}</td>
                     <td [class]="tableTdCls + ' font-data'">{{ it.qty }}</td>
@@ -275,6 +284,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filteredTopProfit().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-inventory') {
         <!-- ===== INVENTORY VALUATION ===== -->
@@ -363,7 +379,7 @@ interface ItemMovementRow {
               <input
                 type="text"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="searchQuery.set($event); page.set(1)"
                 [placeholder]="app.t('بحث بالاسم أو الباركود...', 'Search name or barcode...')"
                 [class]="inputIconCls + ' pe-11'"
               />
@@ -372,13 +388,13 @@ interface ItemMovementRow {
                   [items]="reportLookupItems()"
                   [title]="app.t('دليل البحث في التقرير', 'Browse Report Records')"
                   [allowBarcodeScan]="true"
-                  (picked)="searchQuery.set($event.barcode || $event.label)"
+                  (picked)="searchQuery.set($event.barcode || $event.label); page.set(1)"
                 />
               </div>
             </div>
             <select
               [ngModel]="statusFilter()"
-              (ngModelChange)="statusFilter.set($event)"
+              (ngModelChange)="statusFilter.set($event); page.set(1)"
               [class]="inputCls + ' sm:w-48'"
             >
               <option value="all">{{ app.t('كل التصنيفات', 'All Categories') }}</option>
@@ -405,7 +421,7 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (p of filteredInventory(); track p.id) {
+                @for (p of pagedInventory(); track p.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls">
                       <div class="font-semibold">{{ p.nameAr }}</div>
@@ -429,6 +445,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filteredInventory().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-top-selling') {
         <!-- ===== TOP SELLING ===== -->
@@ -501,7 +524,7 @@ interface ItemMovementRow {
               <input
                 type="text"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="searchQuery.set($event); page.set(1)"
                 [placeholder]="app.t('ابحث باسم الصنف...', 'Search product...')"
                 [class]="inputIconCls + ' pe-11'"
               />
@@ -510,7 +533,7 @@ interface ItemMovementRow {
                   [items]="reportLookupItems()"
                   [title]="app.t('دليل البحث في التقرير', 'Browse Report Records')"
                   [allowBarcodeScan]="true"
-                  (picked)="searchQuery.set($event.label)"
+                  (picked)="searchQuery.set($event.label); page.set(1)"
                 />
               </div>
             </div>
@@ -532,9 +555,9 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (it of filteredTopSelling(); track it.productId; let idx = $index) {
+                @for (it of pagedTopSelling(); track it.productId; let idx = $index) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
-                    <td [class]="tableTdCls"><span [class]="rankBadgeCls(idx)">{{ idx + 1 }}</span></td>
+                    <td [class]="tableTdCls"><span [class]="rankBadgeCls(pageOffset() + idx)">{{ pageOffset() + idx + 1 }}</span></td>
                     <td [class]="tableTdCls + ' font-semibold'">{{ it.name }}</td>
                     <td [class]="tableTdCls + ' font-data font-bold'">{{ it.qty }}</td>
                     <td [class]="tableTdCls + ' font-data font-bold'">{{ fmtMoney(it.revenue) }}</td>
@@ -552,6 +575,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filteredTopSelling().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-cashier') {
         <!-- ===== CASHIER PERFORMANCE ===== -->
@@ -638,9 +668,9 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (c of cashierStats(); track c.id; let idx = $index) {
+                @for (c of pagedCashierStats(); track c.id; let idx = $index) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
-                    <td [class]="tableTdCls"><span [class]="rankBadgeCls(idx)">{{ idx + 1 }}</span></td>
+                    <td [class]="tableTdCls"><span [class]="rankBadgeCls(pageOffset() + idx)">{{ pageOffset() + idx + 1 }}</span></td>
                     <td [class]="tableTdCls + ' font-semibold'">{{ c.name }}</td>
                     <td [class]="tableTdCls + ' font-data font-bold'">{{ c.invoices }}</td>
                     <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#84CFFF]'">{{ fmtMoney(c.sales) }}</td>
@@ -659,6 +689,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="cashierStats().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-item-card') {
         <!-- ===== ITEM CARD MOVEMENT ===== -->
@@ -688,7 +725,7 @@ interface ItemMovementRow {
             <app-entity-picker
               [items]="itemCardPickerItems()"
               [value]="itemCardProdId()"
-              (valueChange)="itemCardProdId.set($event)"
+              (valueChange)="itemCardProdId.set($event); page.set(1)"
               [placeholder]="app.t('ابحث باسم الصنف أو امسح الباركود...', 'Search product or scan barcode...')"
               [popupTitle]="app.t('اختيار الصنف لعرض كارت الحركة', 'Select Product for Item Card')"
               [allowBarcodeScan]="true"
@@ -772,7 +809,7 @@ interface ItemMovementRow {
                     </td>
                   </tr>
                 } @else {
-                  @for (m of itemCardMovements(); track $index) {
+                  @for (m of pagedItemCardMovements(); track $index) {
                     <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                       <td [class]="tableTdCls + ' font-data text-xs'">{{ m.date }}</td>
                       <td [class]="tableTdCls">
@@ -792,6 +829,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="itemCardMovements().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-shifts') {
         <!-- ===== SHIFTS LOG ===== -->
@@ -839,7 +883,7 @@ interface ItemMovementRow {
             @for (opt of shiftFilterOpts; track opt.key) {
               <button
                 type="button"
-                (click)="statusFilter.set(opt.key)"
+                (click)="statusFilter.set(opt.key); page.set(1)"
                 [class]="
                   'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ' +
                   (statusFilter() === opt.key
@@ -866,7 +910,7 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (s of filteredShifts(); track s.id) {
+                @for (s of pagedShifts(); track s.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls">
                       <div class="font-semibold">{{ s.userName }}</div>
@@ -910,6 +954,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filteredShifts().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-batches') {
         <!-- ===== BATCHES & EXPIRY ===== -->
@@ -965,7 +1016,7 @@ interface ItemMovementRow {
               @for (b of batchFilterOpts; track b.key) {
                 <button
                   type="button"
-                  (click)="statusFilter.set(b.key)"
+                  (click)="statusFilter.set(b.key); page.set(1)"
                   [class]="
                     'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ' +
                     (statusFilter() === b.key
@@ -984,7 +1035,7 @@ interface ItemMovementRow {
               <input
                 type="text"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="searchQuery.set($event); page.set(1)"
                 [placeholder]="app.t('بحث بالصنف أو التشغيلة...', 'Search product or batch...')"
                 [class]="inputIconCls + ' pe-11'"
               />
@@ -993,7 +1044,7 @@ interface ItemMovementRow {
                   [items]="reportLookupItems()"
                   [title]="app.t('دليل البحث في التقرير', 'Browse Report Records')"
                   [allowBarcodeScan]="true"
-                  (picked)="searchQuery.set($event.barcode || $event.label)"
+                  (picked)="searchQuery.set($event.barcode || $event.label); page.set(1)"
                 />
               </div>
             </div>
@@ -1011,7 +1062,7 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (p of filteredBatches(); track p.id) {
+                @for (p of pagedBatches(); track p.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-semibold'">{{ p.nameAr }}</td>
                     <td [class]="tableTdCls + ' font-data text-xs'">{{ p.batchNumber }}</td>
@@ -1029,6 +1080,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filteredBatches().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-purchases') {
         <!-- ===== PURCHASES ===== -->
@@ -1067,7 +1125,7 @@ interface ItemMovementRow {
               <input
                 type="text"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="searchQuery.set($event); page.set(1)"
                 [placeholder]="app.t('بحث برقم الفاتورة أو المورد...', 'Search invoice or supplier...')"
                 [class]="inputIconCls + ' pe-11'"
               />
@@ -1075,11 +1133,11 @@ interface ItemMovementRow {
                 <app-search-lookup-button
                   [items]="reportLookupItems()"
                   [title]="app.t('دليل البحث في المشتريات', 'Browse Purchases')"
-                  (picked)="searchQuery.set($event.label)"
+                  (picked)="searchQuery.set($event.label); page.set(1)"
                 />
               </div>
             </div>
-            <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" [class]="inputCls + ' sm:w-44'">
+            <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); page.set(1)" [class]="inputCls + ' sm:w-44'">
               <option value="all">{{ app.t('كل الحالات', 'All Statuses') }}</option>
               <option value="paid">{{ app.t('مسدد', 'Paid') }}</option>
               <option value="partial">{{ app.t('جزئي', 'Partial') }}</option>
@@ -1104,7 +1162,7 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (p of filteredPurchases(); track p.id) {
+                @for (p of pagedPurchases(); track p.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#60A5FA]'">{{ p.number }}</td>
                     <td [class]="tableTdCls + ' font-semibold'">{{ p.supplierName }}</td>
@@ -1123,6 +1181,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filteredPurchases().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-sales-returns' || view() === 'reports-purchase-returns') {
         <!-- ===== RETURNS ===== -->
@@ -1163,7 +1228,7 @@ interface ItemMovementRow {
               <input
                 type="text"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="searchQuery.set($event); page.set(1)"
                 [placeholder]="app.t('بحث بالسند أو الصنف أو الجهة...', 'Search return, product, or party...')"
                 [class]="inputIconCls + ' pe-11'"
               />
@@ -1171,7 +1236,7 @@ interface ItemMovementRow {
                 <app-search-lookup-button
                   [items]="reportLookupItems()"
                   [title]="app.t('دليل البحث في المرتجعات', 'Browse Returns')"
-                  (picked)="searchQuery.set($event.label)"
+                  (picked)="searchQuery.set($event.label); page.set(1)"
                 />
               </div>
             </div>
@@ -1203,7 +1268,7 @@ interface ItemMovementRow {
                     </td>
                   </tr>
                 } @else {
-                  @for (r of filteredReturns(); track r.id) {
+                  @for (r of pagedReturns(); track r.id) {
                     <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                       <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#60A5FA]'">{{ r.number }}</td>
                       <td [class]="tableTdCls + ' font-data text-xs'">{{ r.date }}</td>
@@ -1218,6 +1283,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filteredReturns().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-stock-vouchers' || view() === 'reports-vouchers-log') {
         <!-- ===== STOCK VOUCHERS ===== -->
@@ -1256,7 +1328,7 @@ interface ItemMovementRow {
               @for (opt of voucherFilterOpts; track opt.key) {
                 <button
                   type="button"
-                  (click)="statusFilter.set(opt.key)"
+                  (click)="statusFilter.set(opt.key); page.set(1)"
                   [class]="
                     'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ' +
                     (statusFilter() === opt.key
@@ -1276,7 +1348,7 @@ interface ItemMovementRow {
                 <input
                   type="text"
                   [ngModel]="searchQuery()"
-                  (ngModelChange)="searchQuery.set($event)"
+                  (ngModelChange)="searchQuery.set($event); page.set(1)"
                   [placeholder]="app.t('بحث بالسند أو الصنف...', 'Search voucher or product...')"
                   [class]="inputIconCls + ' pe-11'"
                 />
@@ -1284,7 +1356,7 @@ interface ItemMovementRow {
                   <app-search-lookup-button
                     [items]="reportLookupItems()"
                     [title]="app.t('دليل البحث في السندات', 'Browse Vouchers')"
-                    (picked)="searchQuery.set($event.label)"
+                    (picked)="searchQuery.set($event.label); page.set(1)"
                   />
                 </div>
               </div>
@@ -1305,7 +1377,7 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (v of filteredVouchers(); track v.id) {
+                @for (v of pagedVouchers(); track v.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#60A5FA]'">{{ v.number }}</td>
                     <td [class]="tableTdCls + ' font-data text-xs'">{{ v.date }}</td>
@@ -1324,6 +1396,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filteredVouchers().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else if (view() === 'reports-treasury') {
         <!-- ===== TREASURY REPORT ===== -->
@@ -1368,7 +1447,7 @@ interface ItemMovementRow {
               @for (opt of treasuryFilterOpts; track opt.key) {
                 <button
                   type="button"
-                  (click)="statusFilter.set(opt.key)"
+                  (click)="statusFilter.set(opt.key); page.set(1)"
                   [class]="
                     'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ' +
                     (statusFilter() === opt.key
@@ -1387,7 +1466,7 @@ interface ItemMovementRow {
               <input
                 type="text"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="searchQuery.set($event); page.set(1)"
                 [placeholder]="app.t('بحث بالبيان أو المصدر...', 'Search description or source...')"
                 [class]="inputIconCls + ' pe-11'"
               />
@@ -1395,7 +1474,7 @@ interface ItemMovementRow {
                 <app-search-lookup-button
                   [items]="reportLookupItems()"
                   [title]="app.t('دليل البحث في الخزينة', 'Browse Treasury')"
-                  (picked)="searchQuery.set($event.label)"
+                  (picked)="searchQuery.set($event.label); page.set(1)"
                 />
               </div>
             </div>
@@ -1413,7 +1492,7 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (tr of filteredTreasury(); track tr.id) {
+                @for (tr of pagedTreasury(); track tr.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#60A5FA]'">{{ tr.number }}</td>
                     <td [class]="tableTdCls + ' font-data text-xs'">{{ tr.date }} {{ tr.time }}</td>
@@ -1428,6 +1507,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="filteredTreasury().length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       } @else {
         <!-- ===== STOCK COUNTS LOG ===== -->
@@ -1471,7 +1557,7 @@ interface ItemMovementRow {
                 </tr>
               </thead>
               <tbody>
-                @for (c of app.state().stockCounts; track c.id) {
+                @for (c of pagedStockCounts(); track c.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-data font-bold text-[#0057D9] dark:text-[#60A5FA]'">{{ c.number }}</td>
                     <td [class]="tableTdCls + ' font-data text-xs'">{{ c.date }}</td>
@@ -1487,6 +1573,13 @@ interface ItemMovementRow {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [totalItems]="app.state().stockCounts.length"
+            [page]="page()"
+            [pageSize]="pageSize()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event)"
+          />
         </div>
       }
     </div>
@@ -1501,6 +1594,19 @@ export class ReportsComponent implements OnInit {
   readonly itemCardProdId = signal<string>('p-1');
   readonly searchQuery = signal<string>('');
   readonly statusFilter = signal<string>('all');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
+  readonly catPage = signal(1);
+  readonly catPageSize = signal(10);
+
+  readonly pageOffset = computed(() => (this.page() - 1) * this.pageSize());
+
+  private slicePage<T>(list: readonly T[], page: number, pageSize: number): T[] {
+    const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
+    const p = Math.min(page, maxPage);
+    const start = (p - 1) * pageSize;
+    return list.slice(start, start + pageSize);
+  }
 
   readonly cardCls = cardCls;
   readonly inputCls = inputCls;
@@ -1951,6 +2057,21 @@ export class ReportsComponent implements OnInit {
     };
   });
 
+  // ===== PAGED TABLE SLICES =====
+  readonly pagedCategoryData = computed(() => this.slicePage(this.categoryData(), this.catPage(), this.catPageSize()));
+  readonly pagedTopProfit = computed(() => this.slicePage(this.filteredTopProfit(), this.page(), this.pageSize()));
+  readonly pagedInventory = computed(() => this.slicePage(this.filteredInventory(), this.page(), this.pageSize()));
+  readonly pagedTopSelling = computed(() => this.slicePage(this.filteredTopSelling(), this.page(), this.pageSize()));
+  readonly pagedCashierStats = computed(() => this.slicePage(this.cashierStats(), this.page(), this.pageSize()));
+  readonly pagedItemCardMovements = computed(() => this.slicePage(this.itemCardMovements(), this.page(), this.pageSize()));
+  readonly pagedShifts = computed(() => this.slicePage(this.filteredShifts(), this.page(), this.pageSize()));
+  readonly pagedBatches = computed(() => this.slicePage(this.filteredBatches(), this.page(), this.pageSize()));
+  readonly pagedPurchases = computed(() => this.slicePage(this.filteredPurchases(), this.page(), this.pageSize()));
+  readonly pagedReturns = computed(() => this.slicePage(this.filteredReturns(), this.page(), this.pageSize()));
+  readonly pagedVouchers = computed(() => this.slicePage(this.filteredVouchers(), this.page(), this.pageSize()));
+  readonly pagedTreasury = computed(() => this.slicePage(this.filteredTreasury(), this.page(), this.pageSize()));
+  readonly pagedStockCounts = computed(() => this.slicePage(this.app.state().stockCounts, this.page(), this.pageSize()));
+
   // ===== CHARTS =====
   readonly categoryChartData = computed<ChartData>(() => ({
     labels: this.categoryData().map((c) => c.name),
@@ -2150,6 +2271,8 @@ export class ReportsComponent implements OnInit {
         this.view.set(v);
         this.searchQuery.set('');
         this.statusFilter.set('all');
+        this.page.set(1);
+        this.catPage.set(1);
       }
     });
     const firstProd = this.app.state().products[0]?.id;

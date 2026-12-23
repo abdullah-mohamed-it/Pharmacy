@@ -52,7 +52,7 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
         <div class="bg-white/[0.97] dark:bg-[#161B26]/[0.97] border border-white/30 dark:border-[#323747] rounded-2xl shadow-2xl p-6 sm:p-8 animate-fade-in">
           <div class="text-center mb-6">
             <div class="flex justify-center mb-4">
-              <app-brand-logo size="lg" [onLightSurface]="true" imgClass="h-20 w-auto" />
+              <app-brand-logo slot="login" size="lg" [onLightSurface]="true" imgClass="h-20 w-auto" />
             </div>
             <h1 class="text-2xl font-bold text-[#191B23] dark:text-[#E1E2ED]">
               {{ app.lang() === 'ar' ? app.state().storeSettings.storeNameAr : app.state().storeSettings.storeNameEn }}

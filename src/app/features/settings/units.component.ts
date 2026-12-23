@@ -6,6 +6,7 @@ import { AppStateService } from '../../core/services/app-state.service';
 import { KpiCardComponent } from '../../shared/components/kpi-card.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
@@ -28,7 +29,7 @@ import {
   selector: 'app-units',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, PaginationComponent, StatusLabelComponent, SearchLookupButtonComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -58,7 +59,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('ابحث بالاسم أو الرمز...', 'Search unit or symbol...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -84,7 +85,7 @@ import {
               </tr>
             </thead>
             <tbody>
-              @for (u of filtered(); track u.id) {
+              @for (u of paged(); track u.id) {
                 <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                   <td [class]="tableTdCls + ' font-data text-xs font-bold text-[#0057D9] dark:text-[#60A5FA]'">{{ u.code }}</td>
                   <td [class]="tableTdCls + ' font-semibold'">{{ u.nameAr }}</td>
@@ -115,6 +116,13 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [totalItems]="filtered().length"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageChange)="page.set($event)"
+          (pageSizeChange)="pageSize.set($event)"
+        />
       </div>
 
       <app-modal [open]="open()" (closed)="open.set(false)" [title]="editingId() ? app.t('تعديل الوحدة', 'Edit Unit') : app.t('إضافة وحدة جديدة', 'Add Unit')" size="sm">
@@ -186,6 +194,8 @@ export class UnitsComponent {
   readonly app = inject(AppStateService);
   readonly open = signal(false);
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly confirmDelete = signal<UnitItem | null>(null);
   readonly previewTarget = signal<UnitItem | null>(null);
@@ -211,6 +221,14 @@ export class UnitsComponent {
   readonly filtered = computed(() => {
     const q = this.search().trim().toLowerCase();
     return this.app.state().units.filter((u) => !q || u.nameAr.toLowerCase().includes(q) || u.symbol.toLowerCase().includes(q) || u.code.toLowerCase().includes(q));
+  });
+  readonly paged = computed(() => {
+    const list = this.filtered();
+    const size = this.pageSize();
+    const maxPage = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(this.page(), maxPage);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
   });
 
   readonly unitLookupItems = computed<PickerItem[]>(() =>

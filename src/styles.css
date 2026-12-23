@@ -184,6 +184,33 @@ select option {
   }
 }
 
+/* Global subtle button click feedback spinner */
+@keyframes artechBtnSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+button.artech-btn-busy {
+  position: relative;
+  pointer-events: none;
+  opacity: 0.88;
+}
+
+.artech-btn-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.85;
+  flex-shrink: 0;
+  margin-inline-end: 4px;
+  vertical-align: middle;
+  animation: artechBtnSpin 620ms linear infinite;
+}
+
 
 @media print {
   aside,

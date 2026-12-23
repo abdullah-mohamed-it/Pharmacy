@@ -12,6 +12,7 @@ import { ModalComponent } from '../../shared/components/modal.component';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { PrintButtonComponent } from '../../shared/components/print-button.component';
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import {
   btnDangerCls,
   btnSecondaryCls,
@@ -38,6 +39,7 @@ type ExpiryFilterKey = 'all' | 'expired' | '30' | '60' | '90' | '180' | '365' | 
     PageHeaderComponent,
     PrintButtonComponent,
     StatusLabelComponent,
+    PaginationComponent,
   ],
   template: `
     <div class="space-y-5">
@@ -75,7 +77,7 @@ type ExpiryFilterKey = 'all' | 'expired' | '30' | '60' | '90' | '180' | '365' | 
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('بحث باسم الصنف أو الباركود أو التشغيلة...', 'Search product, barcode, or batch...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -84,13 +86,13 @@ type ExpiryFilterKey = 'all' | 'expired' | '30' | '60' | '90' | '180' | '365' | 
                 [items]="lookupItems()"
                 [title]="app.t('دليل البحث في تواريخ الصلاحية', 'Browse Expiry Batches')"
                 [allowBarcodeScan]="true"
-                (picked)="search.set($event.barcode || $event.label)"
+                (picked)="search.set($event.barcode || $event.label); page.set(1)"
               />
             </div>
           </div>
 
           <div class="md:w-56">
-            <select [ngModel]="filterKey()" (ngModelChange)="filterKey.set($event)" [class]="inputCls + ' font-bold'">
+            <select [ngModel]="filterKey()" (ngModelChange)="filterKey.set($event); page.set(1)" [class]="inputCls + ' font-bold'">
               @for (opt of filterOptions; track opt.key) {
                 <option [value]="opt.key">{{ app.lang() === 'ar' ? opt.ar : opt.en }}</option>
               }
@@ -103,7 +105,7 @@ type ExpiryFilterKey = 'all' | 'expired' | '30' | '60' | '90' | '180' | '365' | 
           @for (opt of filterOptions; track opt.key) {
             <button
               type="button"
-              (click)="filterKey.set(opt.key)"
+              (click)="filterKey.set(opt.key); page.set(1)"
               class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer border"
               [class]="
                 filterKey() === opt.key
@@ -134,7 +136,7 @@ type ExpiryFilterKey = 'all' | 'expired' | '30' | '60' | '90' | '180' | '365' | 
               </tr>
             </thead>
             <tbody>
-              @for (p of items(); track p.id) {
+              @for (p of paged(); track p.id) {
                 <tr
                   class="hover:bg-[#F4F6FC]/60 dark:hover:bg-[#1D2230]/50"
                   [class.bg-[#BA1A1A]/10]="highlightId() === p.id"
@@ -186,6 +188,7 @@ type ExpiryFilterKey = 'all' | 'expired' | '30' | '60' | '90' | '180' | '365' | 
             </tbody>
           </table>
         </div>
+        <app-pagination [totalItems]="items().length" [page]="page()" [pageSize]="pageSize()" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event)" />
       </div>
 
       <!-- Write-Off Confirm Modal -->
@@ -217,6 +220,8 @@ export class NearExpiryComponent {
 
   readonly filterKey = signal<ExpiryFilterKey>('all');
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly highlightId = signal<string | null>(null);
   readonly confirmWriteOff = signal<Product | null>(null);
 
@@ -277,6 +282,10 @@ export class NearExpiryComponent {
         p.batchNumber.toLowerCase().includes(q)
       );
     });
+  });
+  readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.items().slice(start, start + this.pageSize());
   });
 
   readonly totalShownValue = computed(() => this.items().reduce((s, p) => s + p.stock * p.buyPrice, 0));

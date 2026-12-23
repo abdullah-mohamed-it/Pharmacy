@@ -102,11 +102,12 @@ function getHijriMonthYear(d: Date, lang: 'ar' | 'en'): string {
         </span>
       </button>
 
-      <!-- Custom Dual Hijri + Gregorian Popover Calendar -->
+      <!-- Custom Dual Hijri + Gregorian Popover Calendar (Fixed so tables/modals never clip it) -->
       @if (open()) {
         <div
-          class="absolute z-[90] mt-2 w-[300px] sm:w-[320px] rounded-2xl overflow-hidden bg-white dark:bg-[#151B28] border border-[#CBD5E1] dark:border-[#2A3347] shadow-2xl animate-fade-in"
-          [class]="alignEnd() ? 'end-0' : 'start-0'"
+          class="fixed z-[9990] w-[300px] sm:w-[320px] rounded-2xl overflow-hidden bg-white dark:bg-[#151B28] border border-[#CBD5E1] dark:border-[#2A3347] shadow-2xl animate-fade-in"
+          [style.top.px]="popTop()"
+          [style.left.px]="popLeft()"
         >
           <!-- Deep Gradient Royal Blue Header -->
           <div class="bg-gradient-to-l from-[#061A4D] via-[#0047B3] to-[#0070F3] text-white px-3.5 pt-3.5 pb-2.5">
@@ -232,6 +233,8 @@ export class DatePickerComponent {
   readonly open = signal(false);
   readonly viewYear = signal(new Date().getFullYear());
   readonly viewMonth = signal(new Date().getMonth());
+  readonly popTop = signal(0);
+  readonly popLeft = signal(0);
 
   readonly months = computed(() => (this.app.lang() === 'ar' ? AR_MONTHS : EN_MONTHS));
   readonly weekdays = computed(() => (this.app.lang() === 'ar' ? AR_WEEKDAYS : EN_WEEKDAYS));
@@ -274,7 +277,7 @@ export class DatePickerComponent {
   });
 
   triggerClass(): string {
-    const pad = this.compact() ? 'py-1.5 px-2 text-xs' : 'py-2 px-2.5 text-sm';
+    const pad = this.compact() ? 'py-1.5 px-2 text-xs min-w-[146px]' : 'py-2 px-2.5 text-sm min-w-[154px]';
     return `${inputCls} ${pad} flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:border-[#0057D9]/60 ${this.invalid() ? inputErrorCls : ''}`;
   }
 
@@ -297,8 +300,37 @@ export class DatePickerComponent {
       const parsed = parseIso(this.value()) || new Date();
       this.viewYear.set(parsed.getFullYear());
       this.viewMonth.set(parsed.getMonth());
+      this.updatePosition();
     }
     this.open.set(!this.open());
+  }
+
+  private updatePosition(): void {
+    const el = this.hostRef.nativeElement as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    const popW = window.innerWidth < 640 ? 300 : 320;
+    const popH = 420;
+    const margin = 8;
+
+    let left = this.alignEnd() || this.app.lang() === 'ar' ? rect.right - popW : rect.left;
+    if (left + popW > window.innerWidth - margin) {
+      left = window.innerWidth - popW - margin;
+    }
+    if (left < margin) {
+      left = margin;
+    }
+
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    let top = rect.bottom + 6;
+    if (spaceBelow < popH && spaceAbove > spaceBelow) {
+      top = Math.max(margin, rect.top - popH - 6);
+    } else if (top + popH > window.innerHeight - margin) {
+      top = Math.max(margin, window.innerHeight - popH - margin);
+    }
+
+    this.popTop.set(Math.round(top));
+    this.popLeft.set(Math.round(left));
   }
 
   shiftMonth(delta: number): void {
@@ -345,5 +377,15 @@ export class DatePickerComponent {
   @HostListener('keydown.escape')
   onEsc(): void {
     this.open.set(false);
+  }
+
+  @HostListener('window:resize')
+  onWinResize(): void {
+    if (this.open()) this.updatePosition();
+  }
+
+  @HostListener('window:scroll')
+  onWinScroll(): void {
+    if (this.open()) this.updatePosition();
   }
 }

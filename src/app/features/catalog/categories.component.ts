@@ -9,6 +9,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header.compone
 import { StatusLabelComponent } from '../../shared/components/status-label.component';
 import { PickerItem } from '../../shared/components/entity-picker.component';
 import { SearchLookupButtonComponent } from '../../shared/components/search-lookup-button.component';
+import { PaginationComponent } from '../../shared/components/pagination.component';
 import { uid } from '../../shared/utils/format';
 import {
   btnDangerCls,
@@ -28,7 +29,7 @@ import {
   selector: 'app-categories',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent],
+  imports: [FormsModule, LucideAngularModule, KpiCardComponent, ModalComponent, PageHeaderComponent, StatusLabelComponent, SearchLookupButtonComponent, PaginationComponent],
   template: `
     <div class="space-y-5">
       <app-page-header
@@ -58,7 +59,7 @@ import {
             <input
               type="text"
               [ngModel]="search()"
-              (ngModelChange)="search.set($event)"
+              (ngModelChange)="search.set($event); page.set(1)"
               [placeholder]="app.t('ابحث بالاسم أو الكود...', 'Search name or code...')"
               [class]="inputIconCls + ' pe-11'"
             />
@@ -66,7 +67,7 @@ import {
               <app-search-lookup-button
                 [items]="categoryLookupItems()"
                 [title]="app.t('دليل البحث في التصنيفات', 'Browse Categories')"
-                (picked)="search.set($event.label)"
+                (picked)="search.set($event.label); page.set(1)"
               />
             </div>
           </div>
@@ -92,7 +93,7 @@ import {
                   </td>
                 </tr>
               } @else {
-                @for (c of filtered(); track c.id) {
+                @for (c of paged(); track c.id) {
                   <tr class="odd:bg-transparent even:bg-[#F7F8FD] dark:even:bg-[#191E2B]/50 hover:bg-[#EDF2FF] dark:hover:bg-[#1F273B] transition-colors">
                     <td [class]="tableTdCls + ' font-data text-xs font-bold text-[#0057D9] dark:text-[#60A5FA]'">{{ c.code }}</td>
                     <td [class]="tableTdCls">
@@ -130,6 +131,7 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination [totalItems]="filtered().length" [page]="page()" [pageSize]="pageSize()" (pageChange)="page.set($event)" (pageSizeChange)="pageSize.set($event)" />
       </div>
 
       <!-- Add / Edit Modal -->
@@ -229,6 +231,8 @@ export class CategoriesComponent {
   readonly app = inject(AppStateService);
   readonly open = signal(false);
   readonly search = signal('');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
   readonly editingId = signal<string | null>(null);
   readonly confirmDelete = signal<Category | null>(null);
   readonly previewTarget = signal<Category | null>(null);
@@ -265,6 +269,10 @@ export class CategoriesComponent {
     return this.app.state().categories.filter(
       (c) => !q || c.nameAr.toLowerCase().includes(q) || c.nameEn.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
     );
+  });
+  readonly paged = computed(() => {
+    const start = (this.page() - 1) * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   readonly categoryLookupItems = computed<PickerItem[]>(() =>

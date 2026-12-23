@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { AppStateService } from './app-state.service';
-import { SaleInvoice, ShiftSession } from '../models/pharmacy.models';
+import { LicenseClient, SaleInvoice, ShiftSession } from '../models/pharmacy.models';
 import { ARTECH_LOGO_URL, formatFullDate, formatMoney, nowTimeHHMM } from '../../shared/utils/format';
-import { buildRealBarcodeSvg, buildZatcaTlvBase64 } from '../../shared/utils/barcode';
+import { buildInvoiceQrPayload, buildRealBarcodeSvg, buildRealQrSvg } from '../../shared/utils/barcode';
 
 export interface ReportPrintKpi {
   label: string;
@@ -39,53 +39,13 @@ export class PrintService {
   private readonly app = inject(AppStateService);
 
   private getAbsoluteLogoUrl(): string {
-    return new URL(ARTECH_LOGO_URL, document.baseURI).href;
-  }
-
-  private buildDeterministicQrSvg(seed: string, size = 104): string {
-    // Clean high-contrast 21x21 QR-style matrix derived deterministically from invoice data
-    const n = 21;
-    let h = 2166136261;
-    for (let i = 0; i < seed.length; i++) {
-      h ^= seed.charCodeAt(i);
-      h = Math.imul(h, 16777619);
+    const raw = this.app.brandingLogos().printLogo || ARTECH_LOGO_URL;
+    if (/^(data:|https?:|blob:)/i.test(raw)) return raw;
+    try {
+      return new URL(raw, document.baseURI).href;
+    } catch {
+      return raw;
     }
-    const isFinder = (r: number, c: number): boolean | null => {
-      const check = (tr: number, tc: number): boolean | null => {
-        const dr = r - tr;
-        const dc = c - tc;
-        if (dr < 0 || dr > 6 || dc < 0 || dc > 6) return null;
-        if (dr === 0 || dr === 6 || dc === 0 || dc === 6) return true;
-        if (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4) return true;
-        return false;
-      };
-      return check(0, 0) ?? check(0, n - 7) ?? check(n - 7, 0);
-    };
-
-    const rects: string[] = [];
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        const finder = isFinder(r, c);
-        let filled = false;
-        if (finder !== null) {
-          filled = finder;
-        } else if (
-          (r === 7 && (c < 8 || c > n - 9)) ||
-          (c === 7 && (r < 8 || r > n - 9)) ||
-          (r === n - 8 && c < 8)
-        ) {
-          filled = false;
-        } else {
-          h ^= (r * 31 + c * 17) & 0xff;
-          h = Math.imul(h, 16777619);
-          filled = (h >>> 0) % 2 === 0;
-        }
-        if (filled) {
-          rects.push(`<rect x="${c}" y="${r}" width="1" height="1" fill="#0F172A"/>`);
-        }
-      }
-    }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${size}" height="${size}" shape-rendering="crispEdges" style="display:block;background:#fff;padding:4px;border:1px solid #E2E8F0;border-radius:6px">${rects.join('')}</svg>`;
   }
 
   private printHtmlDocument(html: string): void {
@@ -175,15 +135,16 @@ export class PrintService {
     const cp = this.app.countryProfile();
     const logoUrl = this.getAbsoluteLogoUrl();
     const money = (v: number) => formatMoney(v, lang);
-    const barcodeSvg = buildRealBarcodeSvg(inv.number, 38, true);
-    const tlvBase64 = buildZatcaTlvBase64(
-      st.storeNameEn || st.storeNameAr,
-      st.taxNumber || '000000000000000',
-      `${inv.date}T${inv.time || '00:00'}:00Z`,
-      inv.total.toFixed(2),
-      inv.taxAmount.toFixed(2)
-    );
-    const qrSvg = this.buildDeterministicQrSvg(tlvBase64 || inv.number, 88);
+    const qrPayload = buildInvoiceQrPayload({
+      country: cp.code === 'SA' ? 'SA' : 'EG',
+      sellerName: st.storeNameEn || st.storeNameAr,
+      taxNumber: st.taxNumber || '000000000000000',
+      invoiceNumber: inv.number,
+      timestampIso: `${inv.date}T${inv.time || '00:00'}:00Z`,
+      total: inv.total,
+      taxAmount: inv.taxAmount,
+    });
+    const qrSvg = buildRealQrSvg(qrPayload, 132, 2);
 
     const itemsHtml = inv.items
       .map(
@@ -311,10 +272,9 @@ export class PrintService {
   <div class="pay-line">${isAr ? 'طريقة الدفع:' : 'Paid via:'} ${escHtml(inv.paymentMethodName)} · ${escHtml(inv.status === 'paid' ? (isAr ? 'مدفوعة' : 'Paid') : inv.status === 'credit' ? (isAr ? 'آجل' : 'Credit') : (isAr ? 'مرتجع' : 'Returned'))}</div>
 
   <div class="qr-wrap">
-    <div style="width:100%;max-width:220px;margin:0 auto">${barcodeSvg}</div>
-    <div class="muted" style="font-size:8px;margin-bottom:4px">${isAr ? 'باركود قياسي حقيقي للفاتورة (Code 128)' : 'Scannable Invoice Barcode (Code 128)'}</div>
-    ${qrSvg}
-    <div class="muted" style="font-size:8px">${isAr ? 'رمز التحقق الضريبي الإلكتروني' : 'E-Invoice Verification QR'}</div>
+    <div style="background:#fff;padding:6px;border:1px solid #CBD5E1;border-radius:8px;display:inline-flex">${qrSvg}</div>
+    <div class="muted" style="font-size:8.5px;font-weight:700">${isAr ? 'رمز QR حقيقي للتحقق من الفاتورة' : 'Scannable E-Invoice QR Code'}</div>
+    <div class="mono" style="font-size:8px;color:#64748B">${escHtml(inv.number)}</div>
   </div>
 
   <div class="divider"></div>
@@ -335,11 +295,16 @@ export class PrintService {
     const cp = this.app.countryProfile();
     const logoUrl = this.getAbsoluteLogoUrl();
     const money = (v: number) => formatMoney(v, lang);
-    const barcodeSvg = buildRealBarcodeSvg(inv.number, 42, true);
-    const qrSvg = this.buildDeterministicQrSvg(
-      buildZatcaTlvBase64(st.storeNameEn || st.storeNameAr, st.taxNumber || '', `${inv.date}T${inv.time || '00:00'}:00Z`, inv.total.toFixed(2), inv.taxAmount.toFixed(2)) || inv.number,
-      84
-    );
+    const qrPayload = buildInvoiceQrPayload({
+      country: cp.code === 'SA' ? 'SA' : 'EG',
+      sellerName: st.storeNameEn || st.storeNameAr,
+      taxNumber: st.taxNumber || '000000000000000',
+      invoiceNumber: inv.number,
+      timestampIso: `${inv.date}T${inv.time || '00:00'}:00Z`,
+      total: inv.total,
+      taxAmount: inv.taxAmount,
+    });
+    const qrSvg = buildRealQrSvg(qrPayload, 118, 2);
 
     const rowsHtml = inv.items
       .map(
@@ -466,16 +431,13 @@ export class PrintService {
   </table>
 
   <div class="summary-row">
-    <div class="qr-card" style="flex-direction:column;align-items:flex-start;gap:10px">
-      <div style="display:flex;align-items:center;gap:12px">
-        ${qrSvg}
-        <div>
-          <div style="font-weight:800;font-size:11px">${isAr ? 'رمز التحقق الإلكتروني' : 'E-Invoice QR Code'}</div>
-          <div style="font-size:10px;color:#475569;margin-top:2px">${escHtml(isAr ? cp.authorityNameAr : cp.authorityNameEn)}</div>
-          <div class="mono" style="font-size:9.5px;color:#64748B;margin-top:4px">${escHtml(inv.number)}</div>
-        </div>
+    <div class="qr-card">
+      <div style="background:#fff;padding:5px;border:1px solid #CBD5E1;border-radius:8px;display:inline-flex">${qrSvg}</div>
+      <div>
+        <div style="font-weight:800;font-size:11.5px">${isAr ? 'رمز QR حقيقي للتحقق الإلكتروني' : 'Scannable E-Invoice QR Code'}</div>
+        <div style="font-size:10px;color:#475569;margin-top:2px">${escHtml(isAr ? cp.authorityNameAr : cp.authorityNameEn)}</div>
+        <div class="mono" style="font-size:9.5px;color:#64748B;margin-top:4px">${escHtml(inv.number)}</div>
       </div>
-      <div style="width:230px;background:#fff;padding:6px 8px;border:1px solid #CBD5E1;border-radius:6px">${barcodeSvg}</div>
     </div>
     <div class="totals-card">
       <div class="line"><span>${isAr ? 'المجموع الفرعي' : 'Subtotal'}</span><span class="mono">${escHtml(money(inv.subtotal))}</span></div>
@@ -945,6 +907,84 @@ export class PrintService {
 </head>
 <body>
   <div class="grid">${labelsHtml}</div>
+</body>
+</html>`;
+    this.printHtmlDocument(html);
+  }
+
+  /**
+   * Official A4 License Certificate for Vendor License Console
+   */
+  printLicenseCertificate(client: LicenseClient, planLabel: string): void {
+    const lang = this.app.lang();
+    const isAr = lang === 'ar';
+    const logoUrl = this.getAbsoluteLogoUrl();
+    const qrSvg = buildRealQrSvg(
+      `ARTECH-LICENSE|${client.pharmacyName}|${client.licenseKey}|EXP:${client.expiryDate}|DEV:${client.deviceId}`,
+      128,
+      2
+    );
+
+    const html = `<!doctype html>
+<html lang="${lang}" dir="${isAr ? 'rtl' : 'ltr'}">
+<head>
+  <meta charset="utf-8"/>
+  <title>License - ${escHtml(client.pharmacyName)}</title>
+  ${this.commonFonts()}
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Cairo", system-ui, sans-serif; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .cert { border: 3px solid #061A4D; border-radius: 16px; padding: 28px; position: relative; background: linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 35%); }
+    .top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0057D9; padding-bottom: 18px; gap: 16px; }
+    .logo { height: 54px; width: auto; object-fit: contain; }
+    .badge { background: #061A4D; color: #38E1FF; padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    h1 { font-size: 24px; color: #061A4D; margin: 20px 0 6px; font-weight: 800; text-align: center; }
+    .sub { text-align: center; color: #475569; font-size: 13px; margin-bottom: 22px; }
+    .key-box { background: #061A4D; color: #FFFFFF; border-radius: 12px; padding: 16px 20px; text-align: center; margin: 18px 0 22px; }
+    .key-label { font-size: 11px; color: #7DD3FC; margin-bottom: 6px; font-weight: 700; }
+    .key-val { font-family: "IBM Plex Mono", monospace; font-size: 17px; font-weight: 700; letter-spacing: 0.08em; direction: ltr; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 22px; }
+    .field { border: 1px solid #CBD5E1; border-radius: 10px; padding: 10px 14px; background: #fff; }
+    .field .lbl { font-size: 10px; color: #64748B; font-weight: 700; }
+    .field .val { font-size: 13px; font-weight: 800; color: #0F172A; margin-top: 2px; }
+    .mono { font-family: "IBM Plex Mono", monospace; direction: ltr; display: inline-block; }
+    .bottom { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-top: 26px; padding-top: 18px; border-top: 1px dashed #94A3B8; }
+    .sig { font-size: 11.5px; color: #334155; }
+    .sig strong { display: block; color: #061A4D; font-size: 13px; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="cert">
+    <div class="top">
+      <img src="${escHtml(logoUrl)}" class="logo" alt="ARTech"/>
+      <div class="badge">${isAr ? 'شهادة ترخيص رسمية' : 'OFFICIAL LICENSE CERTIFICATE'}</div>
+    </div>
+    <h1>${escHtml(client.pharmacyName)}</h1>
+    <div class="sub">${isAr ? 'ترخيص استخدام نظام ARTech لإدارة الصيدليات' : 'Licensed installation of ARTech Pharmacy ERP'}</div>
+    <div class="key-box">
+      <div class="key-label">${isAr ? 'مفتاح التفعيل الرقمي الموقّع' : 'Signed Activation Key'}</div>
+      <div class="key-val">${escHtml(client.licenseKey)}</div>
+    </div>
+    <div class="grid">
+      <div class="field"><div class="lbl">${isAr ? 'المالك / المسؤول' : 'Owner'}</div><div class="val">${escHtml(client.ownerName)}</div></div>
+      <div class="field"><div class="lbl">${isAr ? 'الباقة' : 'Plan'}</div><div class="val">${escHtml(planLabel)}</div></div>
+      <div class="field"><div class="lbl">${isAr ? 'المدينة / الفرع' : 'City / Branch'}</div><div class="val">${escHtml(client.city)} — ${escHtml(client.branchName)}</div></div>
+      <div class="field"><div class="lbl">${isAr ? 'مُعرّف الجهاز' : 'Device ID'}</div><div class="val mono">${escHtml(client.deviceId || 'ANY')}</div></div>
+      <div class="field"><div class="lbl">${isAr ? 'تاريخ الإصدار' : 'Issued Date'}</div><div class="val mono">${escHtml(client.issuedAt)}</div></div>
+      <div class="field"><div class="lbl">${isAr ? 'تاريخ الانتهاء' : 'Expiry Date'}</div><div class="val mono">${escHtml(client.expiryDate)}</div></div>
+      <div class="field"><div class="lbl">${isAr ? 'الحد الأقصى للفروع' : 'Max Branches'}</div><div class="val mono">${escHtml(client.maxBranches)}</div></div>
+      <div class="field"><div class="lbl">${isAr ? 'الحد الأقصى للمستخدمين' : 'Max Users'}</div><div class="val mono">${escHtml(client.maxUsers)}</div></div>
+    </div>
+    <div class="bottom">
+      <div class="sig">
+        <strong>ARTech Solutions</strong>
+        <div>${isAr ? 'وحدة إدارة التراخيص والتفعيل الرقمي' : 'Licensing & Activation Authority'}</div>
+        <div style="margin-top:6px;font-size:10px;color:#64748B">${isAr ? 'هذه الشهادة صادرة إلكترونياً ومرتبطة بتوقيع رقمي موثّق.' : 'Digitally signed official license certificate.'}</div>
+      </div>
+      <div style="background:#fff;padding:6px;border:1px solid #CBD5E1;border-radius:10px">${qrSvg}</div>
+    </div>
+  </div>
 </body>
 </html>`;
     this.printHtmlDocument(html);
