@@ -220,7 +220,6 @@ export const INITIAL_PHARMACY_STATE: PharmacyState = {
     { id: 'pm-cash', nameAr: 'نقدي (كاش)', nameEn: 'Cash', type: 'cash', accountName: 'الخزينة الرئيسية', feePercent: 0, active: true },
     { id: 'pm-card', nameAr: 'بطاقة بنكية (فيزا / ميزة)', nameEn: 'Bank Card / Visa', type: 'card', accountName: 'حساب البنك الأهلي', feePercent: 1.2, active: true },
     { id: 'pm-wallet', nameAr: 'محفظة إلكترونية (فودافون كاش)', nameEn: 'Mobile Wallet', type: 'wallet', accountName: 'محفظة الصيدلية', feePercent: 0.5, active: true },
-    { id: 'pm-ins', nameAr: 'تأمين طبي (تعاقدات)', nameEn: 'Medical Insurance', type: 'insurance', accountName: 'ذمم شركات التأمين', feePercent: 0, active: true },
     { id: 'pm-credit', nameAr: 'آجل (حساب عميل)', nameEn: 'Customer Credit', type: 'credit', accountName: 'حسابات الآجل', feePercent: 0, active: true },
   ],
   dosageShortcuts: [

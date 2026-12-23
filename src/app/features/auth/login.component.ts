@@ -62,25 +62,7 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
             </p>
           </div>
 
-          <div class="space-y-4">
-            <button
-              type="button"
-              (click)="signInGoogle()"
-              [disabled]="googleBusy()"
-              class="w-full py-2.5 px-4 rounded-xl border border-[#CBD5E1] dark:border-[#323A4E] bg-white dark:bg-[#1B2233] hover:bg-[#F8FAFC] dark:hover:bg-[#232C42] text-[#0F172A] dark:text-[#F1F5F9] text-sm font-bold flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
-            >
-              <lucide-icon [name]="googleBusy() ? 'Loader2' : 'Globe'" [size]="17" [class]="googleBusy() ? 'animate-spin text-[#0057D9]' : 'text-[#0057D9]'" />
-              <span>{{ app.t('تسجيل الدخول بحساب Google', 'Sign in with Google') }}</span>
-            </button>
-
-            <div class="flex items-center gap-3 text-[11px] font-semibold text-[#737686]">
-              <div class="flex-1 h-px bg-[#DFE2F3] dark:bg-[#2B3245]"></div>
-              <span>{{ app.t('أو التبديل بحساب موظف', 'Or switch staff account') }}</span>
-              <div class="flex-1 h-px bg-[#DFE2F3] dark:bg-[#2B3245]"></div>
-            </div>
-          </div>
-
-          <form (ngSubmit)="submit()" class="space-y-4 mt-4">
+          <form (ngSubmit)="submit()" autocomplete="off" class="space-y-4">
             <div>
               <label class="block text-xs font-semibold text-[#424654] dark:text-[#C3C6D7] mb-1.5">
                 {{ app.t('اسم المستخدم أو البريد الإلكتروني', 'Username or Email') }}
@@ -91,11 +73,12 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
                 </span>
                 <input
                   type="text"
-                  name="email"
+                  name="username_field"
+                  autocomplete="off"
                   required
                   [ngModel]="email()"
                   (ngModelChange)="email.set($event)"
-                  placeholder="admin@artech-pharma.com"
+                  [placeholder]="app.t('أدخل اسم المستخدم أو البريد الإلكتروني', 'Enter username or email')"
                   [class]="inputIconCls"
                 />
               </div>
@@ -111,11 +94,12 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
                 </span>
                 <input
                   [type]="showPwd() ? 'text' : 'password'"
-                  name="password"
+                  name="password_field"
+                  autocomplete="new-password"
                   required
                   [ngModel]="password()"
                   (ngModelChange)="password.set($event)"
-                  placeholder="••••••••"
+                  [placeholder]="app.t('أدخل كلمة المرور', 'Enter password')"
                   [class]="inputBothIconsCls"
                 />
                 <button
@@ -149,11 +133,38 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
               </div>
             }
 
-            <button type="submit" [class]="btnPrimaryCls + ' w-full py-2.5 text-sm'">
+            <button
+              type="submit"
+              [disabled]="submitting()"
+              [class]="btnPrimaryCls + ' w-full py-2.5 text-sm disabled:opacity-60'"
+            >
+              @if (submitting()) {
+                <lucide-icon name="Loader2" [size]="16" class="animate-spin" />
+              }
               <span>{{ app.t('تسجيل الدخول', 'Sign In') }}</span>
-              <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowLeft' : 'ArrowRight'" [size]="16" />
+              @if (!submitting()) {
+                <lucide-icon [name]="app.lang() === 'ar' ? 'ArrowLeft' : 'ArrowRight'" [size]="16" />
+              }
             </button>
           </form>
+
+          <div class="mt-4 space-y-3">
+            <div class="flex items-center gap-3 text-[11px] font-semibold text-[#737686]">
+              <div class="flex-1 h-px bg-[#DFE2F3] dark:bg-[#2B3245]"></div>
+              <span>{{ app.t('أو الدخول بحساب Google', 'Or continue with Google') }}</span>
+              <div class="flex-1 h-px bg-[#DFE2F3] dark:bg-[#2B3245]"></div>
+            </div>
+
+            <button
+              type="button"
+              (click)="signInGoogle()"
+              [disabled]="googleBusy()"
+              class="w-full py-2.5 px-4 rounded-xl border border-[#CBD5E1] dark:border-[#323A4E] bg-white dark:bg-[#1B2233] hover:bg-[#F8FAFC] dark:hover:bg-[#232C42] text-[#0F172A] dark:text-[#F1F5F9] text-sm font-bold flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <lucide-icon [name]="googleBusy() ? 'Loader2' : 'Globe'" [size]="17" [class]="googleBusy() ? 'animate-spin text-[#0057D9]' : 'text-[#0057D9]'" />
+              <span>{{ app.t('تسجيل الدخول بحساب Google', 'Sign in with Google') }}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -165,13 +176,14 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
 })
 export class LoginComponent {
   readonly app = inject(AppStateService);
-  readonly email = signal('admin@artech-pharma.com');
-  readonly password = signal('123456');
+  readonly email = signal('');
+  readonly password = signal('');
   readonly errorMsg = signal('');
   readonly showPwd = signal(false);
-  readonly remember = signal(true);
+  readonly remember = signal(false);
   readonly bgFailed = signal(false);
   readonly googleBusy = signal(false);
+  readonly submitting = signal(false);
   readonly inputIconCls = inputIconCls;
   readonly inputBothIconsCls = inputBothIconsCls;
   readonly btnPrimaryCls = btnPrimaryCls;
@@ -197,11 +209,20 @@ export class LoginComponent {
     }
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     this.errorMsg.set('');
-    const res = this.app.authenticate(this.email(), false, this.password());
-    if (!res.ok) {
-      this.errorMsg.set(res.error || this.app.t('بيانات الدخول غير صحيحة', 'Invalid credentials'));
+    if (!this.email().trim() || !this.password()) {
+      this.errorMsg.set(this.app.t('يرجى إدخال اسم المستخدم وكلمة المرور', 'Please enter username and password'));
+      return;
+    }
+    this.submitting.set(true);
+    try {
+      const res = await this.app.authenticateAsync(this.email(), this.password());
+      if (!res.ok) {
+        this.errorMsg.set(res.error || this.app.t('بيانات الدخول غير صحيحة', 'Invalid credentials'));
+      }
+    } finally {
+      this.submitting.set(false);
     }
   }
 }

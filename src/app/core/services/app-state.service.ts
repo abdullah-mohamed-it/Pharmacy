@@ -120,6 +120,7 @@ export class AppStateService {
   private cloudVersion = 0;
   private isSavingToCloud = false;
   private suppressNextPersist = false;
+  private sessionToken: string | null = null;
   private pendingAudit: { action?: string; module?: string; details?: string } | null = null;
 
   readonly firebaseUserEmail = signal<string | null>(null);
@@ -233,6 +234,9 @@ export class AppStateService {
           void this.hydrateFromCloud(false);
         } else {
           this.firebaseUserEmail.set(null);
+          if (this.sessionToken) {
+            return;
+          }
           this.cloudHydrated = false;
           this.cloudVersion = 0;
           if (this.ui().loggedInUserId) {
@@ -279,12 +283,28 @@ export class AppStateService {
     });
   }
 
+  private isCloudAuthenticated(): boolean {
+    return Boolean(this.sessionToken || auth.currentUser);
+  }
+
+  private async apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+    if (this.sessionToken) {
+      const headers = new Headers(init.headers);
+      if (!headers.has('Content-Type') && init.body) {
+        headers.set('Content-Type', 'application/json');
+      }
+      headers.set('Authorization', `Bearer ${this.sessionToken}`);
+      return fetch(input, { ...init, headers });
+    }
+    return authFetch(input, init);
+  }
+
   private scheduleStatePersist(s: PharmacyState): void {
     if (this.suppressNextPersist) {
       this.suppressNextPersist = false;
       return;
     }
-    if (!this.cloudHydrated || !auth.currentUser) {
+    if (!this.cloudHydrated || !this.isCloudAuthenticated()) {
       return;
     }
     this.ngZone.runOutsideAngular(() => {
@@ -318,7 +338,7 @@ export class AppStateService {
     if (this.stateSaveTimer !== null) {
       clearTimeout(this.stateSaveTimer);
       this.stateSaveTimer = null;
-      if (this.cloudHydrated && auth.currentUser) {
+      if (this.cloudHydrated && this.isCloudAuthenticated()) {
         void this.pushStateToCloud(this.state());
       }
     }
@@ -339,10 +359,10 @@ export class AppStateService {
   }
 
   private async hydrateFromCloud(autoSignInAppUser: boolean): Promise<boolean> {
-    if (!auth.currentUser) return false;
+    if (!this.isCloudAuthenticated()) return false;
     this.cloudSyncing.set(true);
     try {
-      const res = await authFetch('/api/state');
+      const res = await this.apiFetch('/api/state');
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
@@ -372,7 +392,7 @@ export class AppStateService {
 
       if (autoSignInAppUser || this.ui().loggedInUserId) {
         const users = this.state().users;
-        const email = (auth.currentUser.email || '').toLowerCase();
+        const email = (auth.currentUser?.email || '').toLowerCase();
         const existingId = this.ui().loggedInUserId;
         const matched =
           (existingId ? users.find((u) => u.id === existingId && u.active) : null) ||
@@ -405,11 +425,11 @@ export class AppStateService {
   }
 
   private async pollCloudVersion(): Promise<void> {
-    if (!auth.currentUser || !this.cloudHydrated || this.isSavingToCloud || this.stateSaveTimer !== null) {
+    if (!this.isCloudAuthenticated() || !this.cloudHydrated || this.isSavingToCloud || this.stateSaveTimer !== null) {
       return;
     }
     try {
-      const res = await authFetch('/api/state/version');
+      const res = await this.apiFetch('/api/state/version');
       if (!res.ok) return;
       const meta = (await res.json()) as { version?: number; exists?: boolean };
       const remoteVersion = Number(meta.version) || 0;
@@ -425,12 +445,12 @@ export class AppStateService {
     snapshot: PharmacyState,
     auditOverride?: { action?: string; module?: string; details?: string }
   ): Promise<void> {
-    if (!auth.currentUser || !this.cloudHydrated) return;
+    if (!this.isCloudAuthenticated() || !this.cloudHydrated) return;
     const audit = auditOverride || this.pendingAudit;
     this.pendingAudit = null;
     this.isSavingToCloud = true;
     try {
-      const res = await authFetch('/api/state', {
+      const res = await this.apiFetch('/api/state', {
         method: 'PUT',
         body: JSON.stringify({
           state: snapshot,
@@ -708,6 +728,9 @@ export class AppStateService {
             loginBgImage: 'assets/images/pharmacy_bg_clean_1797762563202.jpg',
           };
         }
+        if (Array.isArray(merged.paymentMethods)) {
+          merged.paymentMethods = merged.paymentMethods.filter((pm) => pm.id !== 'pm-ins');
+        }
         setActiveCurrency(
           merged.storeSettings.currencyAr || 'ج.م',
           merged.storeSettings.currencyEn || 'EGP'
@@ -876,20 +899,124 @@ export class AppStateService {
     }
   }
 
+  async authenticateAsync(
+    emailOrUsername: string,
+    password: string
+  ): Promise<{ ok: boolean; error?: string }> {
+    const cleanId = emailOrUsername.trim();
+    if (!cleanId) {
+      return {
+        ok: false,
+        error: this.t('أدخل اسم المستخدم أو البريد الإلكتروني', 'Enter username or email'),
+      };
+    }
+    if (!password) {
+      return {
+        ok: false,
+        error: this.t('أدخل كلمة المرور', 'Enter password'),
+      };
+    }
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanId, password }),
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          ok?: boolean;
+          token?: string;
+          user?: { id: string; name?: string; email?: string };
+        };
+        if (data.token && data.user?.id) {
+          this.sessionToken = data.token;
+          await this.hydrateFromCloud(false);
+          const users = this.state().users;
+          const matched =
+            users.find((u) => u.id === data.user!.id) ||
+            users.find((u) => data.user!.email && u.email.toLowerCase() === data.user!.email.toLowerCase()) ||
+            users[0];
+          const activeUid = matched?.id || data.user.id;
+          const nowLabel = `${this.t('اليوم', 'Today')} ${nowTimeHHMM()}`;
+          if (matched) {
+            this.updateState((prev) => ({
+              ...prev,
+              users: prev.users.map((u) => (u.id === matched.id ? { ...u, lastLogin: nowLabel } : u)),
+            }));
+          }
+          try {
+            sessionStorage.setItem(SESSION_KEY, activeUid);
+          } catch {
+            // Ignore storage restrictions
+          }
+          this.ui.update((prev) => ({ ...prev, loggedInUserId: activeUid }));
+          this.router.navigate(['/dashboard']);
+          this.notify(
+            this.t(`مرحباً، ${matched?.name || data.user.name || cleanId}`, `Welcome, ${matched?.name || data.user.name || cleanId}`),
+            'success'
+          );
+          return { ok: true };
+        }
+      }
+
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        return {
+          ok: false,
+          error:
+            errBody.error ||
+            this.t('بيانات الدخول غير صحيحة', 'Invalid username or password'),
+        };
+      }
+
+      if (res.status === 404) {
+        const localRes = this.authenticateLocal(cleanId, false, password);
+        if (localRes.ok) {
+          this.notify(
+            this.t(
+              'تم الدخول بالوضع المحلي لأن الخادم غير متاح على هذه الاستضافة — لتفعيل المزامنة بين الأجهزة ارفع النسخة مع السيرفر',
+              'Signed in locally because the backend API is unavailable on this host'
+            ),
+            'info'
+          );
+        }
+        return localRes;
+      }
+
+      return {
+        ok: false,
+        error: this.t('تعذر الاتصال بخادم تسجيل الدخول — حاول مرة أخرى', 'Could not reach login server — please try again'),
+      };
+    } catch {
+      const localRes = this.authenticateLocal(cleanId, false, password);
+      if (localRes.ok) {
+        this.notify(
+          this.t(
+            'تم الدخول بالوضع المحلي لأن الخادم غير متاح حالياً',
+            'Signed in locally — backend server is unreachable'
+          ),
+          'info'
+        );
+      }
+      return localRes;
+    }
+  }
+
   authenticate(
     emailOrRole: string,
     isRole = false,
     password?: string
   ): { ok: boolean; error?: string } {
-    if (!auth.currentUser) {
-      return {
-        ok: false,
-        error: this.t(
-          'يرجى تسجيل الدخول بحساب Google أولاً لتفعيل المزامنة السحابية الآمنة',
-          'Please sign in with Google first to connect securely to the cloud database'
-        ),
-      };
-    }
+    return this.authenticateLocal(emailOrRole, isRole, password);
+  }
+
+  private authenticateLocal(
+    emailOrRole: string,
+    isRole = false,
+    password?: string
+  ): { ok: boolean; error?: string } {
     const users = this.state().users;
     const trimmed = emailOrRole.toLowerCase().trim();
     const user = isRole
@@ -1049,7 +1176,10 @@ export class AppStateService {
 
   logout(): void {
     this.flushPendingSaves();
-    void logOutFirebase();
+    this.sessionToken = null;
+    if (auth.currentUser) {
+      void logOutFirebase();
+    }
     this.cloudHydrated = false;
     this.cloudVersion = 0;
     this.firebaseUserEmail.set(null);

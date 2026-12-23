@@ -125,7 +125,6 @@ import {
                 <option value="card">{{ app.t('بطاقة بنكية', 'Card') }}</option>
                 <option value="wallet">{{ app.t('محفظة إلكترونية', 'Wallet') }}</option>
                 <option value="credit">{{ app.t('آجل', 'Credit') }}</option>
-                <option value="insurance">{{ app.t('تأمين طبي', 'Insurance') }}</option>
               </select>
             </div>
             <div>
