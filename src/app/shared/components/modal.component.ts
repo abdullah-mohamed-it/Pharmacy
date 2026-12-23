@@ -1,7 +1,21 @@
-import { ChangeDetectionStrategy, Component, HostListener, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  HostListener,
+  effect,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { LucideAngularModule } from 'lucide-angular';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+
+let openModalCount = 0;
+let previousBodyOverflow = '';
 
 @Component({
   selector: 'app-modal',
@@ -11,7 +25,8 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   template: `
     @if (open()) {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 no-print"
+        #overlay
+        class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 overflow-y-auto overscroll-contain no-print"
         role="dialog"
         aria-modal="true"
       >
@@ -20,24 +35,24 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
           (click)="closed.emit()"
         ></div>
         <div
-          class="relative w-full bg-white dark:bg-[#141926] border border-[#D4DAEC] dark:border-[#2A3144] rounded-2xl shadow-[0_24px_64px_-12px_rgba(6,26,77,0.35)] flex flex-col max-h-[92vh] animate-fade-in overflow-hidden"
+          class="relative my-auto w-full bg-white dark:bg-[#141926] border border-[#D4DAEC] dark:border-[#2A3144] rounded-2xl shadow-[0_24px_64px_-12px_rgba(6,26,77,0.35)] flex flex-col max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] animate-modal-in overflow-hidden"
           [class]="widthClass()"
         >
           <!-- Executive Top Accent Strip -->
           <div class="h-1.5 w-full bg-gradient-to-l from-[#0057D9] via-[#0284C7] to-[#061A4D] shrink-0"></div>
 
           <!-- Header -->
-          <div class="flex items-center justify-between gap-3 px-6 py-4 bg-gradient-to-b from-[#F6F8FE] to-white dark:from-[#1B2233] dark:to-[#141926] border-b border-[#E3E7F5] dark:border-[#252C3E] shrink-0">
+          <div class="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 bg-gradient-to-b from-[#F6F8FE] to-white dark:from-[#1B2233] dark:to-[#141926] border-b border-[#E3E7F5] dark:border-[#252C3E] shrink-0">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-xl bg-[#0057D9]/10 dark:bg-[#3B82F6]/15 border border-[#0057D9]/20 dark:border-[#3B82F6]/30 flex items-center justify-center text-[#0057D9] dark:text-[#60A5FA] shrink-0">
+              <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#0057D9]/10 dark:bg-[#3B82F6]/15 border border-[#0057D9]/20 dark:border-[#3B82F6]/30 flex items-center justify-center text-[#0057D9] dark:text-[#60A5FA] shrink-0">
                 <lucide-icon [name]="icon() || 'Layers'" [size]="19" />
               </div>
               <div class="min-w-0">
-                <h2 class="text-base sm:text-lg font-extrabold text-[#0B1739] dark:text-[#F1F5F9] truncate">
+                <h2 class="text-sm sm:text-lg font-extrabold text-[#0B1739] dark:text-[#F1F5F9] truncate">
                   {{ title() }}
                 </h2>
                 @if (subtitle()) {
-                  <p class="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5 truncate">
+                  <p class="text-[11px] sm:text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5 truncate">
                     {{ subtitle() }}
                   </p>
                 }
@@ -54,12 +69,12 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
           </div>
 
           <!-- Body -->
-          <div class="p-6 overflow-y-auto flex-1 bg-[#FAFBFD] dark:bg-[#111622]">
+          <div class="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 bg-[#FAFBFD] dark:bg-[#111622]">
             <ng-content />
           </div>
 
           <!-- Footer -->
-          <div class="empty:hidden px-6 py-4 border-t border-[#E3E7F5] dark:border-[#252C3E] bg-white dark:bg-[#161C2B] flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+          <div class="empty:hidden px-4 py-3 sm:px-6 sm:py-4 border-t border-[#E3E7F5] dark:border-[#252C3E] bg-white dark:bg-[#161C2B] flex flex-wrap items-center justify-end gap-2.5 shrink-0">
             <ng-content select="[footer]" />
           </div>
         </div>
@@ -68,12 +83,43 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   `,
 })
 export class ModalComponent {
+  private readonly doc = inject(DOCUMENT);
+  private readonly overlayEl = viewChild<ElementRef<HTMLElement>>('overlay');
+
   readonly open = input<boolean>(false);
   readonly title = input.required<string>();
   readonly subtitle = input<string>('');
   readonly icon = input<string>('');
   readonly size = input<ModalSize>('md');
   readonly closed = output<void>();
+
+  constructor() {
+    effect((onCleanup) => {
+      const ref = this.overlayEl();
+      if (!ref || !this.doc?.body) return;
+
+      const el = ref.nativeElement;
+      const body = this.doc.body;
+
+      // Move overlay directly under <body> so no ancestor transform/overflow can shift it off-center.
+      body.appendChild(el);
+      if (openModalCount === 0) {
+        previousBodyOverflow = body.style.overflow;
+        body.style.overflow = 'hidden';
+      }
+      openModalCount++;
+
+      onCleanup(() => {
+        if (el.parentNode === body) {
+          body.removeChild(el);
+        }
+        openModalCount = Math.max(0, openModalCount - 1);
+        if (openModalCount === 0) {
+          body.style.overflow = previousBodyOverflow;
+        }
+      });
+    });
+  }
 
   @HostListener('window:keydown.escape')
   onEscape(): void {

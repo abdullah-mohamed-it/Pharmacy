@@ -554,7 +554,7 @@ interface NotificationItem {
         </header>
 
         <!-- Active View Content -->
-        <main class="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1600px] w-full mx-auto min-w-0 animate-fade-in">
+        <main class="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1600px] w-full mx-auto min-w-0">
           <router-outlet />
         </main>
       </div>

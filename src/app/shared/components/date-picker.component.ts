@@ -1,13 +1,16 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   HostListener,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { LucideAngularModule } from 'lucide-angular';
 import { AppStateService } from '../../core/services/app-state.service';
@@ -102,13 +105,27 @@ function getHijriMonthYear(d: Date, lang: 'ar' | 'en'): string {
         </span>
       </button>
 
-      <!-- Custom Dual Hijri + Gregorian Popover Calendar (Fixed so tables/modals never clip it) -->
+      <!-- Custom Dual Hijri + Gregorian Popover Calendar (Centered on small screens, smartly positioned on desktop) -->
       @if (open()) {
-        <div
-          class="fixed z-[9990] w-[300px] sm:w-[320px] rounded-2xl overflow-hidden bg-white dark:bg-[#151B28] border border-[#CBD5E1] dark:border-[#2A3347] shadow-2xl animate-fade-in"
-          [style.top.px]="popTop()"
-          [style.left.px]="popLeft()"
-        >
+        <div #calPortal>
+          @if (isCenteredMode()) {
+            <div
+              class="fixed inset-0 z-[9989] bg-[#041033]/55 dark:bg-black/70 backdrop-blur-[1px]"
+              (click)="open.set(false)"
+            ></div>
+          }
+          <div
+            [class]="
+              isCenteredMode()
+                ? 'fixed inset-0 z-[9990] flex items-center justify-center p-3 pointer-events-none'
+                : 'fixed z-[9990]'
+            "
+            [style.top.px]="isCenteredMode() ? null : popTop()"
+            [style.left.px]="isCenteredMode() ? null : popLeft()"
+          >
+            <div
+              class="pointer-events-auto w-[min(320px,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-[#151B28] border border-[#CBD5E1] dark:border-[#2A3347] shadow-2xl animate-modal-in"
+            >
           <!-- Deep Gradient Royal Blue Header -->
           <div class="bg-gradient-to-l from-[#061A4D] via-[#0047B3] to-[#0070F3] text-white px-3.5 pt-3.5 pb-2.5">
             <div class="flex items-center justify-between gap-1.5">
@@ -211,6 +228,8 @@ function getHijriMonthYear(d: Date, lang: 'ar' | 'en'): string {
               </button>
             }
           </div>
+            </div>
+          </div>
         </div>
       }
     </div>
@@ -218,7 +237,9 @@ function getHijriMonthYear(d: Date, lang: 'ar' | 'en'): string {
 })
 export class DatePickerComponent {
   readonly app = inject(AppStateService);
+  private readonly doc = inject(DOCUMENT);
   private readonly hostRef = inject(ElementRef<HTMLElement>);
+  private readonly calPortal = viewChild<ElementRef<HTMLElement>>('calPortal');
 
   readonly value = input<string>('');
   readonly placeholder = input<string>('');
@@ -231,10 +252,26 @@ export class DatePickerComponent {
   readonly valueChange = output<string>();
 
   readonly open = signal(false);
+  readonly isCenteredMode = signal(false);
   readonly viewYear = signal(new Date().getFullYear());
   readonly viewMonth = signal(new Date().getMonth());
   readonly popTop = signal(0);
   readonly popLeft = signal(0);
+
+  constructor() {
+    effect((onCleanup) => {
+      const ref = this.calPortal();
+      if (!ref || !this.doc?.body) return;
+      const el = ref.nativeElement;
+      const body = this.doc.body;
+      body.appendChild(el);
+      onCleanup(() => {
+        if (el.parentNode === body) {
+          body.removeChild(el);
+        }
+      });
+    });
+  }
 
   readonly months = computed(() => (this.app.lang() === 'ar' ? AR_MONTHS : EN_MONTHS));
   readonly weekdays = computed(() => (this.app.lang() === 'ar' ? AR_WEEKDAYS : EN_WEEKDAYS));
@@ -306,9 +343,13 @@ export class DatePickerComponent {
   }
 
   private updatePosition(): void {
+    const mobileOrShort = window.innerWidth < 640 || window.innerHeight < 520;
+    this.isCenteredMode.set(mobileOrShort);
+    if (mobileOrShort) return;
+
     const el = this.hostRef.nativeElement as HTMLElement;
     const rect = el.getBoundingClientRect();
-    const popW = window.innerWidth < 640 ? 300 : 320;
+    const popW = 320;
     const popH = 420;
     const margin = 8;
 
@@ -369,7 +410,10 @@ export class DatePickerComponent {
   @HostListener('document:mousedown', ['$event'])
   onDocClick(ev: MouseEvent): void {
     if (!this.open()) return;
-    if (!this.hostRef.nativeElement.contains(ev.target as Node)) {
+    const target = ev.target as Node;
+    const inTrigger = this.hostRef.nativeElement.contains(target);
+    const inPortal = !!this.calPortal()?.nativeElement.contains(target);
+    if (!inTrigger && !inPortal) {
       this.open.set(false);
     }
   }

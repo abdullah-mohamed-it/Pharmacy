@@ -9,7 +9,7 @@ import { ToastMessage } from '../../core/models/pharmacy.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LucideAngularModule],
   template: `
-    <div class="fixed bottom-4 end-4 z-[80] flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none no-print">
+    <div class="fixed bottom-4 end-4 z-[9995] flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none no-print">
       @for (toast of app.toasts(); track toast.id) {
         <div
           class="pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold animate-fade-in"

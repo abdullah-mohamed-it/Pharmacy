@@ -61,8 +61,9 @@ import {
 } from '../../shared/utils/license';
 import { DEFAULT_PRINT_TEMPLATES, mergePrintTemplates } from '../../shared/utils/print-templates';
 import { findOlderAvailableBatch, getProductBatches } from '../../shared/utils/fefo';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth, authFetch, logOutFirebase, signInWithGoogle } from '../../../lib/firebase';
 
-const STORAGE_KEY = 'artech_pharmacy_db_v1';
 const UI_KEY = 'artech_pharmacy_ui_v1';
 const SESSION_KEY = 'artech_pharmacy_session_uid_v1';
 
@@ -115,8 +116,15 @@ export class AppStateService {
   private ngZone = inject(NgZone);
   private stateSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private uiSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private cloudHydrated = false;
+  private cloudVersion = 0;
+  private isSavingToCloud = false;
+  private suppressNextPersist = false;
+  private pendingAudit: { action?: string; module?: string; details?: string } | null = null;
 
-  readonly state = signal<PharmacyState>(this.loadInitialState());
+  readonly firebaseUserEmail = signal<string | null>(null);
+  readonly cloudSyncing = signal<boolean>(false);
+  readonly state = signal<PharmacyState>(this.buildDefaultState());
   readonly ui = signal<UiPrefs>(this.loadUiPrefs());
   readonly navIntent = signal<NavIntent | null>(null);
   readonly toasts = signal<ToastMessage[]>([]);
@@ -211,30 +219,80 @@ export class AppStateService {
       this.syncFavicon(favUrl);
     });
 
+    // Remove any legacy localStorage database cache so business data strictly lives in the server database
+    try {
+      localStorage.removeItem('artech_pharmacy_db_v1');
+    } catch {
+      // Ignore storage errors
+    }
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (fbUser) => {
+      this.ngZone.run(() => {
+        if (fbUser) {
+          this.firebaseUserEmail.set(fbUser.email || fbUser.uid);
+          void this.hydrateFromCloud(false);
+        } else {
+          this.firebaseUserEmail.set(null);
+          this.cloudHydrated = false;
+          this.cloudVersion = 0;
+          if (this.ui().loggedInUserId) {
+            try {
+              sessionStorage.removeItem(SESSION_KEY);
+            } catch {
+              // Ignore
+            }
+            this.ui.update((prev) => ({ ...prev, loggedInUserId: null }));
+          }
+        }
+      });
+    });
+
     const onBeforeUnload = () => this.flushPendingSaves();
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible' && this.cloudHydrated && !this.isSavingToCloud) {
+        void this.pollCloudVersion();
+      }
+    };
+
     this.ngZone.runOutsideAngular(() => {
       window.addEventListener('beforeunload', onBeforeUnload);
-      // Background scheduled automatic backup checker (every 30s) outside Angular Zone
-      const timer = setInterval(() => this.checkAutoBackup(), 30_000);
+      window.addEventListener('focus', onFocusOrVisible);
+      document.addEventListener('visibilitychange', onFocusOrVisible);
+      // Background scheduled automatic backup checker (every 30s)
+      const backupTimer = setInterval(() => this.checkAutoBackup(), 30_000);
+      // Live multi-user sync version poll (every 5s)
+      const syncTimer = setInterval(() => {
+        if (this.cloudHydrated && !this.isSavingToCloud && this.stateSaveTimer === null) {
+          void this.pollCloudVersion();
+        }
+      }, 5_000);
+
       this.destroyRef.onDestroy(() => {
-        clearInterval(timer);
+        unsubscribeAuth();
+        clearInterval(backupTimer);
+        clearInterval(syncTimer);
         window.removeEventListener('beforeunload', onBeforeUnload);
+        window.removeEventListener('focus', onFocusOrVisible);
+        document.removeEventListener('visibilitychange', onFocusOrVisible);
         this.flushPendingSaves();
       });
     });
   }
 
   private scheduleStatePersist(s: PharmacyState): void {
+    if (this.suppressNextPersist) {
+      this.suppressNextPersist = false;
+      return;
+    }
+    if (!this.cloudHydrated || !auth.currentUser) {
+      return;
+    }
     this.ngZone.runOutsideAngular(() => {
       if (this.stateSaveTimer !== null) clearTimeout(this.stateSaveTimer);
       this.stateSaveTimer = setTimeout(() => {
         this.stateSaveTimer = null;
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-        } catch {
-          // Ignore storage quota errors
-        }
-      }, 450);
+        void this.pushStateToCloud(s);
+      }, 350);
     });
   }
 
@@ -244,7 +302,11 @@ export class AppStateService {
       this.uiSaveTimer = setTimeout(() => {
         this.uiSaveTimer = null;
         try {
-          localStorage.setItem(UI_KEY, JSON.stringify(prefs));
+          localStorage.setItem(UI_KEY, JSON.stringify({
+            lang: prefs.lang,
+            theme: prefs.theme,
+            readNotificationIds: prefs.readNotificationIds,
+          }));
         } catch {
           // Ignore storage errors
         }
@@ -256,30 +318,169 @@ export class AppStateService {
     if (this.stateSaveTimer !== null) {
       clearTimeout(this.stateSaveTimer);
       this.stateSaveTimer = null;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state()));
-      } catch {
-        // Ignore storage quota errors
+      if (this.cloudHydrated && auth.currentUser) {
+        void this.pushStateToCloud(this.state());
       }
     }
     if (this.uiSaveTimer !== null) {
       clearTimeout(this.uiSaveTimer);
       this.uiSaveTimer = null;
       try {
-        localStorage.setItem(UI_KEY, JSON.stringify(this.ui()));
+        const prefs = this.ui();
+        localStorage.setItem(UI_KEY, JSON.stringify({
+          lang: prefs.lang,
+          theme: prefs.theme,
+          readNotificationIds: prefs.readNotificationIds,
+        }));
       } catch {
         // Ignore storage errors
       }
     }
   }
 
-  private loadInitialState(): PharmacyState {
+  private async hydrateFromCloud(autoSignInAppUser: boolean): Promise<boolean> {
+    if (!auth.currentUser) return false;
+    this.cloudSyncing.set(true);
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<PharmacyState>;
+      const res = await authFetch('/api/state');
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as {
+        empty?: boolean;
+        version?: number;
+        state?: Partial<PharmacyState> | null;
+      };
+
+      if (data.empty || !data.state) {
+        const initial = this.buildDefaultState();
+        this.suppressNextPersist = true;
+        this.state.set(initial);
+        this.cloudHydrated = true;
+        await this.pushStateToCloud(initial, {
+          action: 'تهيئة قاعدة البيانات',
+          module: 'النظام',
+          details: 'Initial workspace seed',
+        });
+      } else {
+        const normalized = this.normalizeState(data.state);
+        this.cloudVersion = Number(data.version) || 1;
+        this.suppressNextPersist = true;
+        this.state.set(normalized);
+        this.cloudHydrated = true;
+      }
+
+      if (autoSignInAppUser || this.ui().loggedInUserId) {
+        const users = this.state().users;
+        const email = (auth.currentUser.email || '').toLowerCase();
+        const existingId = this.ui().loggedInUserId;
+        const matched =
+          (existingId ? users.find((u) => u.id === existingId && u.active) : null) ||
+          (email ? users.find((u) => u.email.toLowerCase() === email && u.active) : null) ||
+          users.find((u) => u.role === 'admin' && u.active) ||
+          users[0];
+        if (matched) {
+          try {
+            sessionStorage.setItem(SESSION_KEY, matched.id);
+          } catch {
+            // Ignore
+          }
+          this.ui.update((prev) => ({ ...prev, loggedInUserId: matched.id }));
+        }
+      }
+      return true;
+    } catch (error) {
+      console.error('Failed to load state from Cloud SQL:', error);
+      this.notify(
+        this.t(
+          'تعذر تحميل البيانات من قاعدة البيانات السحابية',
+          'Could not load data from the cloud database'
+        ),
+        'error'
+      );
+      return false;
+    } finally {
+      this.cloudSyncing.set(false);
+    }
+  }
+
+  private async pollCloudVersion(): Promise<void> {
+    if (!auth.currentUser || !this.cloudHydrated || this.isSavingToCloud || this.stateSaveTimer !== null) {
+      return;
+    }
+    try {
+      const res = await authFetch('/api/state/version');
+      if (!res.ok) return;
+      const meta = (await res.json()) as { version?: number; exists?: boolean };
+      const remoteVersion = Number(meta.version) || 0;
+      if (meta.exists && remoteVersion > this.cloudVersion) {
+        await this.hydrateFromCloud(false);
+      }
+    } catch {
+      // Silent background sync check failure
+    }
+  }
+
+  private async pushStateToCloud(
+    snapshot: PharmacyState,
+    auditOverride?: { action?: string; module?: string; details?: string }
+  ): Promise<void> {
+    if (!auth.currentUser || !this.cloudHydrated) return;
+    const audit = auditOverride || this.pendingAudit;
+    this.pendingAudit = null;
+    this.isSavingToCloud = true;
+    try {
+      const res = await authFetch('/api/state', {
+        method: 'PUT',
+        body: JSON.stringify({
+          state: snapshot,
+          action: audit?.action,
+          module: audit?.module,
+          details: audit?.details,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const saved = (await res.json()) as { version?: number };
+      if (typeof saved.version === 'number') {
+        this.cloudVersion = saved.version;
+      }
+    } catch (error) {
+      console.error('Failed to persist state to Cloud SQL:', error);
+      this.notify(
+        this.t(
+          'تعذر حفظ التغييرات على السيرفر — تحقق من الاتصال',
+          'Failed to save changes to the server — check connection'
+        ),
+        'error'
+      );
+    } finally {
+      this.isSavingToCloud = false;
+    }
+  }
+
+  private buildDefaultState(): PharmacyState {
+    return {
+      ...INITIAL_PHARMACY_STATE,
+      storeSettings: {
+        ...INITIAL_PHARMACY_STATE.storeSettings,
+        licenseWarningDays: 30,
+        logos: {},
+      },
+      licenseState: defaultLicenseState(
+        INITIAL_PHARMACY_STATE.storeSettings.storeNameAr,
+        INITIAL_PHARMACY_STATE.storeSettings.branchName
+      ),
+      vendorClients: defaultVendorClients(),
+    };
+  }
+
+  private normalizeState(parsed: Partial<PharmacyState>): PharmacyState {
+    try {
+      if (parsed) {
         const merged: PharmacyState = { ...INITIAL_PHARMACY_STATE, ...parsed };
-        // Ensure newly added structures exist on migrated localStorage states
+        // Ensure newly added structures exist on migrated states
         if (!merged.storeSettings.country) {
           merged.storeSettings = { ...merged.storeSettings, country: 'EG' };
         }
@@ -643,11 +844,52 @@ export class AppStateService {
     return result.ok;
   }
 
+  async signInWithGoogleAccount(): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const cred = await signInWithGoogle();
+      this.firebaseUserEmail.set(cred.user.email || cred.user.uid);
+      const ok = await this.hydrateFromCloud(true);
+      if (!ok) {
+        return {
+          ok: false,
+          error: this.t(
+            'تم تسجيل الدخول لكن تعذر جلب بيانات الصيدلية من قاعدة البيانات',
+            'Signed in, but could not load workspace data from database'
+          ),
+        };
+      }
+      this.router.navigate(['/dashboard']);
+      this.notify(
+        this.t(`مرحباً، ${cred.user.displayName || cred.user.email}`, `Welcome, ${cred.user.displayName || cred.user.email}`),
+        'success'
+      );
+      return { ok: true };
+    } catch (error) {
+      console.error('Google Sign-In failed:', error);
+      return {
+        ok: false,
+        error: this.t(
+          'تعذر تسجيل الدخول بحساب Google — حاول مرة أخرى',
+          'Google sign-in failed — please try again'
+        ),
+      };
+    }
+  }
+
   authenticate(
     emailOrRole: string,
     isRole = false,
     password?: string
   ): { ok: boolean; error?: string } {
+    if (!auth.currentUser) {
+      return {
+        ok: false,
+        error: this.t(
+          'يرجى تسجيل الدخول بحساب Google أولاً لتفعيل المزامنة السحابية الآمنة',
+          'Please sign in with Google first to connect securely to the cloud database'
+        ),
+      };
+    }
     const users = this.state().users;
     const trimmed = emailOrRole.toLowerCase().trim();
     const user = isRole
@@ -806,6 +1048,11 @@ export class AppStateService {
   }
 
   logout(): void {
+    this.flushPendingSaves();
+    void logOutFirebase();
+    this.cloudHydrated = false;
+    this.cloudVersion = 0;
+    this.firebaseUserEmail.set(null);
     try {
       sessionStorage.removeItem(SESSION_KEY);
     } catch {
@@ -828,6 +1075,13 @@ export class AppStateService {
     updater: (prev: PharmacyState) => PharmacyState,
     logEntry?: Omit<ActivityLog, 'id' | 'timestamp' | 'userName'>
   ): void {
+    if (logEntry) {
+      this.pendingAudit = {
+        action: logEntry.action,
+        module: logEntry.module,
+        details: logEntry.details,
+      };
+    }
     const userName = this.currentUser()?.name || 'النظام';
     this.state.update((prev) => {
       const next = updater(prev);
@@ -1895,8 +2149,12 @@ export class AppStateService {
   }
 
   resetDemoData(): void {
-    this.state.set(INITIAL_PHARMACY_STATE);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_PHARMACY_STATE));
+    this.pendingAudit = {
+      action: 'استعادة البيانات الافتراضية',
+      module: 'النظام',
+      details: 'Demo reset',
+    };
+    this.state.set(this.buildDefaultState());
     this.notify(this.t('تمت استعادة البيانات الافتراضية', 'Demo data restored'), 'info');
   }
 

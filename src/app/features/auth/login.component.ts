@@ -62,7 +62,25 @@ import { btnPrimaryCls, inputBothIconsCls, inputIconCls } from '../../shared/uti
             </p>
           </div>
 
-          <form (ngSubmit)="submit()" class="space-y-4">
+          <div class="space-y-4">
+            <button
+              type="button"
+              (click)="signInGoogle()"
+              [disabled]="googleBusy()"
+              class="w-full py-2.5 px-4 rounded-xl border border-[#CBD5E1] dark:border-[#323A4E] bg-white dark:bg-[#1B2233] hover:bg-[#F8FAFC] dark:hover:bg-[#232C42] text-[#0F172A] dark:text-[#F1F5F9] text-sm font-bold flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <lucide-icon [name]="googleBusy() ? 'Loader2' : 'Globe'" [size]="17" [class]="googleBusy() ? 'animate-spin text-[#0057D9]' : 'text-[#0057D9]'" />
+              <span>{{ app.t('تسجيل الدخول بحساب Google', 'Sign in with Google') }}</span>
+            </button>
+
+            <div class="flex items-center gap-3 text-[11px] font-semibold text-[#737686]">
+              <div class="flex-1 h-px bg-[#DFE2F3] dark:bg-[#2B3245]"></div>
+              <span>{{ app.t('أو التبديل بحساب موظف', 'Or switch staff account') }}</span>
+              <div class="flex-1 h-px bg-[#DFE2F3] dark:bg-[#2B3245]"></div>
+            </div>
+          </div>
+
+          <form (ngSubmit)="submit()" class="space-y-4 mt-4">
             <div>
               <label class="block text-xs font-semibold text-[#424654] dark:text-[#C3C6D7] mb-1.5">
                 {{ app.t('اسم المستخدم أو البريد الإلكتروني', 'Username or Email') }}
@@ -153,6 +171,7 @@ export class LoginComponent {
   readonly showPwd = signal(false);
   readonly remember = signal(true);
   readonly bgFailed = signal(false);
+  readonly googleBusy = signal(false);
   readonly inputIconCls = inputIconCls;
   readonly inputBothIconsCls = inputBothIconsCls;
   readonly btnPrimaryCls = btnPrimaryCls;
@@ -164,6 +183,19 @@ export class LoginComponent {
     }
     return DEFAULT_LOGIN_BG;
   });
+
+  async signInGoogle(): Promise<void> {
+    this.errorMsg.set('');
+    this.googleBusy.set(true);
+    try {
+      const res = await this.app.signInWithGoogleAccount();
+      if (!res.ok) {
+        this.errorMsg.set(res.error || this.app.t('تعذر تسجيل الدخول', 'Sign-in failed'));
+      }
+    } finally {
+      this.googleBusy.set(false);
+    }
+  }
 
   submit(): void {
     this.errorMsg.set('');

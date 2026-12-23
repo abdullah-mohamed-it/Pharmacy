@@ -170,16 +170,32 @@ select option {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .animate-fade-in {
-  animation: fadeSlideIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeSlideIn 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-modal-in {
+  animation: modalPopIn 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in {
+  .animate-fade-in,
+  .animate-modal-in {
     animation: none;
   }
 }
