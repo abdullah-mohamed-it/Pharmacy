@@ -14,7 +14,7 @@ docker-compose.yml
 Dockerfile
 README.md
 deploy/README-*.md
-data
+/data
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
