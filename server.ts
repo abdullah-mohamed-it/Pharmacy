@@ -3,7 +3,7 @@ import express, { type Request, type Response } from 'express';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensureDatabaseSchema } from './src/db/index.ts';
+import { closeDatabase, ensureDatabaseSchema } from './src/db/index.ts';
 import {
   getOrCreateUser,
   getRecentAudit,
@@ -13,8 +13,10 @@ import {
 } from './src/db/users.ts';
 import {
   type AuthRequest,
+  clearSessionCookie,
   createSessionToken,
   requireAuth,
+  setSessionCookie,
   verifyPasswordTimingSafe,
 } from './src/middleware/auth.ts';
 
@@ -53,12 +55,17 @@ app.use((_req, res, next) => {
 
 app.use(express.json({ limit: '15mb' }));
 
-// Public health probe (no DB query on startup or probe)
+// Public health probe
 app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({ ok: true, service: 'artech-pharmacy-api', timestamp: new Date().toISOString() });
+  res.json({
+    ok: true,
+    service: 'artech-pharmacy-api',
+    database: 'sqlite',
+    timestamp: new Date().toISOString(),
+  });
 });
 
-// Direct username/email + password login backed by Cloud SQL workspace users
+// Direct username/email + password login backed by built-in SQLite workspace users
 app.post('/api/auth/login', async (req: Request, res: Response) => {
   try {
     const body = req.body as { email?: unknown; password?: unknown; workspace?: unknown } | null;
@@ -126,6 +133,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       name: matched.name,
       role: matched.role,
     });
+    setSessionCookie(req, res, token);
 
     res.json({
       ok: true,
@@ -143,6 +151,30 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     console.error('Login failed:', error);
     res.status(500).json({ error: 'تعذر تسجيل الدخول حالياً — حاول مرة أخرى' });
   }
+});
+
+// Verify active session (HttpOnly cookie or Bearer token) across page reloads
+app.get('/api/auth/session', requireAuth, (req: AuthRequest, res: Response) => {
+  const rawUid = req.user?.uid || '';
+  const appUserId = rawUid.startsWith('app:') ? rawUid.slice(4) : '';
+  res.json({
+    ok: true,
+    user: {
+      id: appUserId,
+      uid: rawUid,
+      email: req.user?.email || '',
+      name: typeof req.user?.name === 'string' ? req.user.name : '',
+      role: typeof (req.user as { role?: unknown } | undefined)?.role === 'string'
+        ? (req.user as { role?: string }).role
+        : 'member',
+    },
+  });
+});
+
+// Clear HttpOnly session cookie on sign out
+app.post('/api/auth/logout', (req: Request, res: Response) => {
+  clearSessionCookie(req, res);
+  res.json({ ok: true });
 });
 
 // Sync authenticated user into Cloud SQL users table
@@ -290,15 +322,22 @@ if (existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`ARTech Pharmacy server listening on http://0.0.0.0:${PORT}`);
-  if (process.env['AUTO_MIGRATE'] === 'true') {
-    ensureDatabaseSchema()
-      .then(() => {
-        console.log('Database schema verified.');
-      })
-      .catch((err) => {
-        console.error('Database auto-migrate failed (will retry on manual push or next restart):', err);
-      });
-  }
+const server = app.listen(PORT, '0.0.0.0', () => {
+  ensureDatabaseSchema();
+  console.log(`ARTech Pharmacy server listening on http://0.0.0.0:${PORT} (SQLite ready)`);
 });
+
+function shutdown(signal: string): void {
+  console.log(`Received ${signal}, closing server and SQLite database...`);
+  server.close(() => {
+    closeDatabase();
+    process.exit(0);
+  });
+  setTimeout(() => {
+    closeDatabase();
+    process.exit(1);
+  }, 5000).unref();
+}
+
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));

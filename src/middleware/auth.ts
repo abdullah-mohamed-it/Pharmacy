@@ -106,20 +106,67 @@ export function verifySessionToken(token: string): AuthUserPayload | null {
   }
 }
 
+export const SESSION_COOKIE_NAME = 'artech_session';
+
+function parseCookieHeader(header: string | undefined, name: string): string | null {
+  if (!header) return null;
+  const parts = header.split(';');
+  for (const part of parts) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    const key = part.slice(0, eq).trim();
+    if (key === name) {
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function isHttpsRequest(req: Request): boolean {
+  const proto = req.headers['x-forwarded-proto'];
+  if (typeof proto === 'string' && proto.split(',')[0].trim() === 'https') {
+    return true;
+  }
+  return req.secure;
+}
+
+export function setSessionCookie(req: Request, res: Response, token: string): void {
+  const maxAgeSec = Math.floor(SESSION_TTL_MS / 1000);
+  const secureFlag = isHttpsRequest(req) ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSec}${secureFlag}`,
+  );
+}
+
+export function clearSessionCookie(req: Request, res: Response): void {
+  const secureFlag = isHttpsRequest(req) ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureFlag}`,
+  );
+}
+
 export const requireAuth = async (
   req: AuthRequest,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Unauthorized: Missing token' });
-    return;
+  let token = '';
+
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.slice('Bearer '.length).trim();
+  } else {
+    token = parseCookieHeader(req.headers.cookie, SESSION_COOKIE_NAME) || '';
   }
 
-  const token = authHeader.slice('Bearer '.length).trim();
   if (!token) {
-    res.status(401).json({ error: 'Unauthorized: Empty token' });
+    res.status(401).json({ error: 'Unauthorized: Missing token' });
     return;
   }
 

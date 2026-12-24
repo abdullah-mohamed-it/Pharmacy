@@ -121,6 +121,8 @@ export class AppStateService {
   private isSavingToCloud = false;
   private suppressNextPersist = false;
   private sessionToken: string | null = null;
+  private hasCookieSession = false;
+  private sessionRestoring = true;
   private localFallbackSession = false;
   private pendingAudit: { action?: string; module?: string; details?: string } | null = null;
 
@@ -235,7 +237,7 @@ export class AppStateService {
           void this.hydrateFromCloud(false);
         } else {
           this.firebaseUserEmail.set(null);
-          if (this.sessionToken || this.localFallbackSession) {
+          if (this.sessionRestoring || this.sessionToken || this.hasCookieSession || this.localFallbackSession) {
             return;
           }
           this.cloudHydrated = false;
@@ -251,6 +253,8 @@ export class AppStateService {
         }
       });
     });
+
+    void this.restoreServerSession();
 
     const onBeforeUnload = () => this.flushPendingSaves();
     const onFocusOrVisible = () => {
@@ -285,7 +289,7 @@ export class AppStateService {
   }
 
   private isCloudAuthenticated(): boolean {
-    return Boolean(this.sessionToken || auth.currentUser);
+    return Boolean(this.sessionToken || this.hasCookieSession || auth.currentUser);
   }
 
   private async apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
@@ -295,9 +299,65 @@ export class AppStateService {
         headers.set('Content-Type', 'application/json');
       }
       headers.set('Authorization', `Bearer ${this.sessionToken}`);
-      return fetch(input, { ...init, headers });
+      return fetch(input, { ...init, headers, credentials: 'same-origin' });
     }
-    return authFetch(input, init);
+    if (this.hasCookieSession) {
+      const headers = new Headers(init.headers);
+      if (!headers.has('Content-Type') && init.body) {
+        headers.set('Content-Type', 'application/json');
+      }
+      return fetch(input, { ...init, headers, credentials: 'same-origin' });
+    }
+    return authFetch(input, { ...init, credentials: 'same-origin' });
+  }
+
+  private async restoreServerSession(): Promise<void> {
+    try {
+      const res = await fetch('/api/auth/session', { credentials: 'same-origin' });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          ok?: boolean;
+          user?: { id?: string; email?: string; name?: string };
+        };
+        if (data.ok && data.user) {
+          this.hasCookieSession = true;
+          this.localFallbackSession = false;
+          await this.hydrateFromCloud(false);
+          const users = this.state().users;
+          const existingId = this.ui().loggedInUserId;
+          const matched =
+            (existingId ? users.find((u) => u.id === existingId && u.active) : null) ||
+            (data.user.id ? users.find((u) => u.id === data.user!.id) : null) ||
+            (data.user.email ? users.find((u) => u.email.toLowerCase() === data.user!.email!.toLowerCase()) : null) ||
+            users[0];
+          if (matched) {
+            try {
+              sessionStorage.setItem(SESSION_KEY, matched.id);
+            } catch {
+              // Ignore
+            }
+            this.ui.update((prev) => ({ ...prev, loggedInUserId: matched.id }));
+          }
+          return;
+        }
+      }
+    } catch {
+      // Server unreachable or static-only host; fall through to standard auth check
+    } finally {
+      this.sessionRestoring = false;
+    }
+
+    if (!this.sessionToken && !this.hasCookieSession && !this.localFallbackSession && !auth.currentUser) {
+      if (this.ui().loggedInUserId) {
+        try {
+          sessionStorage.removeItem(SESSION_KEY);
+        } catch {
+          // Ignore
+        }
+        this.ui.update((prev) => ({ ...prev, loggedInUserId: null }));
+        this.router.navigate(['/login']);
+      }
+    }
   }
 
   private scheduleStatePersist(s: PharmacyState): void {
@@ -313,7 +373,7 @@ export class AppStateService {
       this.stateSaveTimer = setTimeout(() => {
         this.stateSaveTimer = null;
         void this.pushStateToCloud(s);
-      }, 150);
+      }, 80);
     });
   }
 
@@ -340,7 +400,7 @@ export class AppStateService {
       clearTimeout(this.stateSaveTimer);
       this.stateSaveTimer = null;
       if (this.cloudHydrated && this.isCloudAuthenticated()) {
-        void this.pushStateToCloud(this.state());
+        void this.pushStateToCloud(this.state(), undefined, true);
       }
     }
     if (this.uiSaveTimer !== null) {
@@ -444,21 +504,24 @@ export class AppStateService {
 
   private async pushStateToCloud(
     snapshot: PharmacyState,
-    auditOverride?: { action?: string; module?: string; details?: string }
+    auditOverride?: { action?: string; module?: string; details?: string },
+    fromUnload = false
   ): Promise<void> {
     if (!this.isCloudAuthenticated() || !this.cloudHydrated) return;
     const audit = auditOverride || this.pendingAudit;
     this.pendingAudit = null;
     this.isSavingToCloud = true;
     try {
+      const bodyStr = JSON.stringify({
+        state: snapshot,
+        action: audit?.action,
+        module: audit?.module,
+        details: audit?.details,
+      });
       const res = await this.apiFetch('/api/state', {
         method: 'PUT',
-        body: JSON.stringify({
-          state: snapshot,
-          action: audit?.action,
-          module: audit?.module,
-          details: audit?.details,
-        }),
+        body: bodyStr,
+        ...(fromUnload && bodyStr.length < 60_000 ? { keepalive: true } : {}),
       });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
@@ -929,6 +992,7 @@ export class AppStateService {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ email: cleanId, password }),
       });
 
@@ -943,6 +1007,8 @@ export class AppStateService {
         };
         if (data.token && data.user?.id) {
           this.localFallbackSession = false;
+          this.hasCookieSession = true;
+          this.sessionRestoring = false;
           this.sessionToken = data.token;
           await this.hydrateFromCloud(false);
           const users = this.state().users;
@@ -1199,8 +1265,14 @@ export class AppStateService {
 
   logout(): void {
     this.flushPendingSaves();
+    const hadServerSession = Boolean(this.sessionToken || this.hasCookieSession);
     this.sessionToken = null;
+    this.hasCookieSession = false;
+    this.sessionRestoring = false;
     this.localFallbackSession = false;
+    if (hadServerSession) {
+      void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
+    }
     if (auth.currentUser) {
       void logOutFirebase();
     }

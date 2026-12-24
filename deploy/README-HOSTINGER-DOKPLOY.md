@@ -1,109 +1,74 @@
-# دليل رفع نظام ARTech لإدارة الصيدليات على Hostinger VPS + Dokploy
+# دليل رفع نظام ARTech لإدارة الصيدليات على Hostinger VPS + Dokploy (SQLite المدمجة)
 
-تم تجهيز جميع ملفات التشغيل والحاويات بحيث يعمل الموقع مع **الخادم (Express)** و**قاعدة بيانات PostgreSQL الدائمة** معاً، فتُحفظ كل التعديلات وتُزامَن بين جميع المستخدمين ولا تختفي عند إعادة تحميل الصفحة أو إعادة تشغيل الخادم.
+يستخدم النظام الآن **Node.js 22 + SQLite المدمجة (`node:sqlite`)** بدون أي مكتبة أو خادم قاعدة بيانات خارجي. كل البيانات تُحفظ في ملف SQLite دائم داخل المجلد `/app/data` (مربوط بـ Docker Volume) وتُزامَن بين جميع المستخدمين ولا تختفي عند تحديث الصفحة أو إعادة تشغيل الخادم.
 
-## الملفات المضافة للنشر
+## الملفات الجاهزة للنشر
 
-- `Dockerfile` — بناء الإنتاج متعدد المراحل (Angular `dist/` + خادم Node/Express).
-- `.dockerignore` — استبعاد الملفات المؤقتة والسرية لتسريع البناء.
-- `docker-compose.yml` — تشغيل التطبيق مع قاعدة بيانات `PostgreSQL 16` وحفظ دائم (`postgres_data`).
-- `deploy/postgres-init.sql` — إنشاء الجداول تلقائياً عند أول تشغيل (`users`، `pharmacy_workspaces`، `workspace_audit`).
-- `deploy/dokploy.env.example` — قالب متغيرات البيئة الجاهز للنسخ داخل Dokploy.
+- `Dockerfile` — بناء الإنتاج متعدد المراحل باستخدام `node:22-alpine` ومجلد `/app/data` الدائم.
+- `.dockerignore` — استبعاد ملفات القاعدة المحلية والأسرار من صورة Docker.
+- `docker-compose.yml` — حاوية واحدة خفيفة للتطبيق مع تخزين دائم `sqlite_data:/app/data` (بدون الحاجة لحاوية PostgreSQL).
+- `deploy/dokploy.env.example` — قالب متغيرات البيئة لـ Dokploy.
 
 ---
 
-## الطريقة الأولى (الموصى بها): النشر عبر Dokploy Compose
-
-تشغّل هذه الطريقة الموقع وقاعدة البيانات معاً بضغطة واحدة.
+## خطوات النشر عبر Dokploy Compose (الموصى بها)
 
 ### 1) ربط النطاق (DNS) في Hostinger
-في لوحة DNS للنطاق على Hostinger أضف سجل `A`:
+أضف سجل `A` في لوحة DNS للنطاق:
 - **Type:** `A`
-- **Name:** `pharmacy` (أو `@` للنطاق الرئيسي)
-- **Points to:** عنوان الـ IP الخاص بسيرفر Hostinger VPS
+- **Name:** `pharmacy` (أو `@`)
+- **Points to:** عنوان IP الخاص بسيرفر Hostinger VPS
 
-### 2) إنشاء المشروع في Dokploy
-1. افتح لوحة **Dokploy** → **Projects** → أنشئ مشروعاً جديداً (مثلاً `ARTech Pharmacy`).
+### 2) إنشاء الخدمة في Dokploy
+1. افتح **Dokploy** → **Projects** → أنشئ مشروعاً جديداً.
 2. اضغط **Create Service** → اختر **Compose**.
-3. اربط مستودع GitHub الذي يحتوي على المشروع وحدد الفرع (مثلاً `main`).
-4. تأكد أن **Compose Path** هو:
-   ```text
-   ./docker-compose.yml
-   ```
+3. اربط مستودع GitHub وحدد الفرع (مثلاً `main`).
+4. تأكد أن **Compose Path** هو `./docker-compose.yml`.
 
 ### 3) إضافة متغيرات البيئة (Environment)
-افتح تبويب **Environment** داخل الخدمة والصق القيم التالية مع استبدال القيم التجريبية بقيم قوية:
+الصق القيم التالية مع استبدال الكلمات التجريبية بقيم قوية:
 
 ```env
 APP_URL=https://pharmacy.yourdomain.com
-POSTGRES_DB=artech_pharmacy
-POSTGRES_USER=artech
-POSTGRES_PASSWORD=ضَع_كلمة_مرور_قوية_جداً_لقاعدة_البيانات
 SESSION_SECRET=ناتج_أمر_openssl_rand_-hex_32
 ADMIN_BOOTSTRAP_EMAIL=admin@artech-pharma.com
 ADMIN_BOOTSTRAP_PASSWORD=ضَع_كلمة_مرور_قوية_للمدير
 ```
 
-لتوليد قيمة `SESSION_SECRET` قوية من الطرفية (SSH):
+لتوليد `SESSION_SECRET` عبر SSH:
 ```bash
 openssl rand -hex 32
 ```
 
-### 4) ربط الدومين وشهادة SSL
-1. افتح تبويب **Domains** → اضغط **Add Domain**.
-2. اختر الخدمة (**Service Name**): `app`.
-3. أدخل الدومين: `pharmacy.yourdomain.com`.
-4. **Container Port:** `3000`.
-5. فعّل **HTTPS** واختر **Let's Encrypt** ثم احفظ.
+### 4) ربط الدومين وتفعيل HTTPS
+1. في تبويب **Domains** اضغط **Add Domain**.
+2. اختر الخدمة `app` والمنفذ الداخلي `3000`.
+3. فعّل **HTTPS** (Let's Encrypt) ثم احفظ واضغط **Deploy**.
 
-### 5) النشر (Deploy)
-اضغط **Deploy** وانتظر حتى يكتمل بناء `Dockerfile` وتشغيل `db` و`app`.
-للتحقق من عمل الخادم افتح:
+### 5) التحقق
+افتح الرابط:
 ```text
 https://pharmacy.yourdomain.com/api/health
 ```
-يجب أن يعيد: `{"ok":true,"service":"artech-pharmacy-api",...}`.
+يجب أن يعيد:
+```json
+{"ok":true,"service":"artech-pharmacy-api","database":"sqlite","timestamp":"..."}
+```
 
 ---
 
-## الطريقة الثانية: Dokploy Application + قاعدة بيانات PostgreSQL منفصلة
-
-إذا كنت تفضّل إنشاء قاعدة بيانات مستقلة داخل Dokploy لإدارتها أو أخذ نسخ احتياطية منها من الواجهة:
-
-1. أنشئ خدمة **Database → PostgreSQL** داخل المشروع وانسخ **Internal Connection URL**.
-2. أنشئ خدمة **Application** واربطها بمستودع GitHub مع اختيار **Build Type: Dockerfile**.
-3. في تبويب **Environment** أضف:
-   ```env
-   NODE_ENV=production
-   PORT=3000
-   AUTO_MIGRATE=true
-   DATABASE_URL=postgresql://USER:PASS@HOST:5432/DB_NAME
-   SQL_SSL=false
-   SESSION_SECRET=ناتج_أمر_openssl_rand_-hex_32
-   ADMIN_BOOTSTRAP_EMAIL=admin@artech-pharma.com
-   ADMIN_BOOTSTRAP_PASSWORD=ضَع_كلمة_مرور_قوية_للمدير
-   APP_URL=https://pharmacy.yourdomain.com
-   ```
-   > إذا كانت قاعدة البيانات خارجية وتشترط تشفير SSL، غيّر `SQL_SSL=true`.
-4. في تبويب **Domains** اربط الدومين على المنفذ الداخلي `3000` وفعّل HTTPS ثم اضغط **Deploy**.
-
-> ملاحظة: عند تفعيل `AUTO_MIGRATE=true` يقوم الخادم تلقائياً بإنشاء الجداول الناقصة عند التشغيل دون الحاجة لأي أوامر يدوية.
+## بديل: Dokploy Application (Dockerfile)
+إذا اخترت **Application** بدلاً من Compose:
+- **Build Type:** `Dockerfile`
+- **Volumes / Persistent Storage:** أضف Volume باسم `sqlite_data` مربوط بالمسار `/app/data`.
+- **Environment:** نفس المتغيرات بالأعلى + `SQLITE_DB_PATH=/app/data/artech-pharmacy.sqlite`.
+- **Domain Port:** `3000`.
 
 ---
 
-## النسخ الاحتياطي والتحديثات
-
-- **النسخ الاحتياطي:** البيانات تُخزَّن في المجلد الدائم `postgres_data` ولا تتأثر عند إعادة بناء التطبيق أو تحديث الكود. لأخذ نسخة يدوية عبر SSH:
-  ```bash
-  docker exec -t <db_container_name> pg_dump -U artech artech_pharmacy > backup_$(date +%F).sql
-  ```
-- **التحديث التلقائي:** فعّل **Auto Deploy** من Dokploy ليتم إعادة البناء والنشر تلقائياً عند كل `git push` إلى الفرع الرئيسي.
-
-## ملاحظة عن الاستضافات الأخرى
-ملفات التشغيل على `IIS + SQL Server` داخل مجلد `deploy/` ما زالت محفوظة دون تغيير لمن يرغب في تشغيل النظام محلياً داخل صيدلية على Windows.
-
-## حل المشاكل الشائعة
-
-- **خطأ 502 Bad Gateway:** تأكد أن المنفذ داخل Dokploy Domains هو `3000`، وأن حالة خدمة `app` تظهر `healthy` في تبويب **Logs**.
-- **رسالة `Set POSTGRES_PASSWORD in Dokploy Environment`:** أضف المتغيرات الثلاثة الإلزامية (`POSTGRES_PASSWORD` و`SESSION_SECRET` و`ADMIN_BOOTSTRAP_PASSWORD`) في تبويب **Environment** ثم أعد النشر.
-- **تسجيل الدخول لا يعمل بعد أول نشر:** استخدم `ADMIN_BOOTSTRAP_EMAIL` و`ADMIN_BOOTSTRAP_PASSWORD` للدخول الأول (بعد حفظ أول مساحة عمل في PostgreSQL تصبح إدارة المستخدمين وكلمات المرور من داخل شاشة الإعدادات في النظام).
+## النسخ الاحتياطي (ملف واحد فقط!)
+لنسخ قاعدة البيانات بالكامل عبر SSH:
+```bash
+docker cp <app_container_name>:/app/data/artech-pharmacy.sqlite ./backup_$(date +%F).sqlite
+```
+*(في حالة وجود ملفات `-wal`، يُفضَّل إيقاف الحاوية لحظة أو استخدام `sqlite3` / نسخ كامل مجلد `sqlite_data`.)*

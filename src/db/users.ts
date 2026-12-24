@@ -1,66 +1,139 @@
-import { desc, eq, sql } from 'drizzle-orm';
-import { db } from './index.ts';
-import { pharmacyWorkspaces, users, workspaceAudit } from './schema.ts';
+import { getDatabase } from './index.ts';
 
-export async function getOrCreateUser(uid: string, email: string, displayName = '') {
+export interface DbUserRow {
+  id: number;
+  uid: string;
+  email: string;
+  displayName: string;
+  role: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DbWorkspaceMeta {
+  id: number;
+  workspaceKey: string;
+  version: number;
+  updatedByEmail: string;
+  updatedAt: string;
+}
+
+export interface DbWorkspaceState extends DbWorkspaceMeta {
+  stateJson: Record<string, unknown>;
+  updatedByUid: string;
+}
+
+export interface DbAuditEntry {
+  id: number;
+  action: string;
+  module: string;
+  details: string;
+  actorEmail: string | null;
+  createdAt: string;
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+export async function getOrCreateUser(uid: string, email: string, displayName = ''): Promise<DbUserRow> {
   try {
+    const db = getDatabase();
     const safeEmail = email.trim() || `${uid}@firebase.local`;
     const safeName = displayName.trim();
-    const result = await db
-      .insert(users)
-      .values({ uid, email: safeEmail, displayName: safeName })
-      .onConflictDoUpdate({
-        target: users.uid,
-        set: {
-          email: safeEmail,
-          ...(safeName ? { displayName: safeName } : {}),
-          updatedAt: new Date(),
-        },
-      })
-      .returning();
-    return result[0];
+    const now = nowIso();
+
+    const stmt = db.prepare(`
+      INSERT INTO users (uid, email, display_name, role, created_at, updated_at)
+      VALUES (?, ?, ?, 'member', ?, ?)
+      ON CONFLICT(uid) DO UPDATE SET
+        email = excluded.email,
+        display_name = CASE WHEN excluded.display_name <> '' THEN excluded.display_name ELSE users.display_name END,
+        updated_at = excluded.updated_at
+      RETURNING
+        id,
+        uid,
+        email,
+        display_name AS displayName,
+        role,
+        created_at AS createdAt,
+        updated_at AS updatedAt
+    `);
+
+    const row = stmt.get(uid, safeEmail, safeName, now, now) as unknown as DbUserRow | undefined;
+    if (!row) {
+      throw new Error('Failed to upsert user record.');
+    }
+    return row;
   } catch (error) {
     console.error('Database user upsert failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
   }
 }
 
-export async function getWorkspaceVersion(workspaceKey: string) {
+export async function getWorkspaceVersion(workspaceKey: string): Promise<DbWorkspaceMeta | null> {
   try {
-    const rows = await db
-      .select({
-        id: pharmacyWorkspaces.id,
-        workspaceKey: pharmacyWorkspaces.workspaceKey,
-        version: pharmacyWorkspaces.version,
-        updatedByEmail: pharmacyWorkspaces.updatedByEmail,
-        updatedAt: pharmacyWorkspaces.updatedAt,
-      })
-      .from(pharmacyWorkspaces)
-      .where(eq(pharmacyWorkspaces.workspaceKey, workspaceKey))
-      .limit(1);
-    return rows[0] ?? null;
+    const db = getDatabase();
+    const stmt = db.prepare(`
+      SELECT
+        id,
+        workspace_key AS workspaceKey,
+        version,
+        updated_by_email AS updatedByEmail,
+        updated_at AS updatedAt
+      FROM pharmacy_workspaces
+      WHERE workspace_key = ?
+      LIMIT 1
+    `);
+    const row = stmt.get(workspaceKey) as unknown as DbWorkspaceMeta | undefined;
+    return row ?? null;
   } catch (error) {
     console.error('Database workspace version read failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
   }
 }
 
-export async function getWorkspaceState(workspaceKey: string) {
+export async function getWorkspaceState(workspaceKey: string): Promise<DbWorkspaceState | null> {
   try {
-    const rows = await db
-      .select({
-        id: pharmacyWorkspaces.id,
-        workspaceKey: pharmacyWorkspaces.workspaceKey,
-        stateJson: pharmacyWorkspaces.stateJson,
-        version: pharmacyWorkspaces.version,
-        updatedByUid: pharmacyWorkspaces.updatedByUid,
-        updatedByEmail: pharmacyWorkspaces.updatedByEmail,
-        updatedAt: pharmacyWorkspaces.updatedAt,
-      })
-      .from(pharmacyWorkspaces)
-      .where(eq(pharmacyWorkspaces.workspaceKey, workspaceKey))
-      .limit(1);
-    return rows[0] ?? null;
+    const db = getDatabase();
+    const stmt = db.prepare(`
+      SELECT
+        id,
+        workspace_key AS workspaceKey,
+        state_json AS rawStateJson,
+        version,
+        updated_by_uid AS updatedByUid,
+        updated_by_email AS updatedByEmail,
+        updated_at AS updatedAt
+      FROM pharmacy_workspaces
+      WHERE workspace_key = ?
+      LIMIT 1
+    `);
+    const row = stmt.get(workspaceKey) as
+      | (Omit<DbWorkspaceState, 'stateJson'> & { rawStateJson: string })
+      | undefined;
+
+    if (!row) return null;
+
+    let parsedState: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(row.rawStateJson);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        parsedState = parsed as Record<string, unknown>;
+      }
+    } catch {
+      parsedState = {};
+    }
+
+    return {
+      id: row.id,
+      workspaceKey: row.workspaceKey,
+      stateJson: parsedState,
+      version: row.version,
+      updatedByUid: row.updatedByUid,
+      updatedByEmail: row.updatedByEmail,
+      updatedAt: row.updatedAt,
+    };
   } catch (error) {
     console.error('Database workspace state read failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
@@ -76,74 +149,97 @@ export async function saveWorkspaceState(params: {
   action?: string;
   module?: string;
   details?: string;
-}) {
+}): Promise<DbWorkspaceMeta> {
+  const db = getDatabase();
+  const now = nowIso();
+  const serializedState = JSON.stringify(params.stateJson);
+
+  db.exec('BEGIN IMMEDIATE');
   try {
-    const now = new Date();
-    const upserted = await db
-      .insert(pharmacyWorkspaces)
-      .values({
-        workspaceKey: params.workspaceKey,
-        stateJson: params.stateJson,
-        version: 1,
-        updatedByUid: params.actorUid,
-        updatedByEmail: params.actorEmail,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: pharmacyWorkspaces.workspaceKey,
-        set: {
-          stateJson: params.stateJson,
-          version: sql`${pharmacyWorkspaces.version} + 1`,
-          updatedByUid: params.actorUid,
-          updatedByEmail: params.actorEmail,
-          updatedAt: now,
-        },
-      })
-      .returning({
-        id: pharmacyWorkspaces.id,
-        workspaceKey: pharmacyWorkspaces.workspaceKey,
-        version: pharmacyWorkspaces.version,
-        updatedByEmail: pharmacyWorkspaces.updatedByEmail,
-        updatedAt: pharmacyWorkspaces.updatedAt,
-      });
+    const upsertStmt = db.prepare(`
+      INSERT INTO pharmacy_workspaces (
+        workspace_key,
+        state_json,
+        version,
+        updated_by_uid,
+        updated_by_email,
+        updated_at
+      )
+      VALUES (?, ?, 1, ?, ?, ?)
+      ON CONFLICT(workspace_key) DO UPDATE SET
+        state_json = excluded.state_json,
+        version = pharmacy_workspaces.version + 1,
+        updated_by_uid = excluded.updated_by_uid,
+        updated_by_email = excluded.updated_by_email,
+        updated_at = excluded.updated_at
+      RETURNING
+        id,
+        workspace_key AS workspaceKey,
+        version,
+        updated_by_email AS updatedByEmail,
+        updated_at AS updatedAt
+    `);
 
-    const saved = upserted[0];
+    const saved = upsertStmt.get(
+      params.workspaceKey,
+      serializedState,
+      params.actorUid,
+      params.actorEmail,
+      now,
+    ) as unknown as DbWorkspaceMeta | undefined;
 
-    if (saved && params.action) {
-      await db.insert(workspaceAudit).values({
-        workspaceId: saved.id,
-        userId: params.actorUserId,
-        action: params.action.slice(0, 120),
-        module: (params.module || 'sync').slice(0, 80),
-        details: (params.details || '').slice(0, 500),
-      });
+    if (!saved) {
+      throw new Error('Workspace upsert returned no row.');
     }
 
+    if (params.action) {
+      const auditStmt = db.prepare(`
+        INSERT INTO workspace_audit (workspace_id, user_id, action, module, details, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      auditStmt.run(
+        saved.id,
+        params.actorUserId,
+        params.action.slice(0, 120),
+        (params.module || 'sync').slice(0, 80),
+        (params.details || '').slice(0, 500),
+        now,
+      );
+    }
+
+    db.exec('COMMIT');
     return saved;
   } catch (error) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // ignore rollback failure if transaction already aborted
+    }
     console.error('Database workspace save failed:', error);
     throw new Error('Database save failed. Please try again later.', { cause: error });
   }
 }
 
-export async function getRecentAudit(workspaceKey: string, limit = 50) {
+export async function getRecentAudit(workspaceKey: string, limit = 50): Promise<DbAuditEntry[]> {
   try {
+    const db = getDatabase();
     const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
-    return await db
-      .select({
-        id: workspaceAudit.id,
-        action: workspaceAudit.action,
-        module: workspaceAudit.module,
-        details: workspaceAudit.details,
-        actorEmail: users.email,
-        createdAt: workspaceAudit.createdAt,
-      })
-      .from(workspaceAudit)
-      .innerJoin(pharmacyWorkspaces, eq(workspaceAudit.workspaceId, pharmacyWorkspaces.id))
-      .leftJoin(users, eq(workspaceAudit.userId, users.id))
-      .where(eq(pharmacyWorkspaces.workspaceKey, workspaceKey))
-      .orderBy(desc(workspaceAudit.createdAt))
-      .limit(safeLimit);
+    const stmt = db.prepare(`
+      SELECT
+        a.id,
+        a.action,
+        a.module,
+        a.details,
+        u.email AS actorEmail,
+        a.created_at AS createdAt
+      FROM workspace_audit a
+      INNER JOIN pharmacy_workspaces w ON a.workspace_id = w.id
+      LEFT JOIN users u ON a.user_id = u.id
+      WHERE w.workspace_key = ?
+      ORDER BY a.created_at DESC, a.id DESC
+      LIMIT ?
+    `);
+    return stmt.all(workspaceKey, safeLimit) as unknown as DbAuditEntry[];
   } catch (error) {
     console.error('Database audit query failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
