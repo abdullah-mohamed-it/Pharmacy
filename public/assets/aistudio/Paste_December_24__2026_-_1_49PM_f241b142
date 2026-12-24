@@ -1,0 +1,698 @@
+Initializing deployment
+Cloning Repo github.com/abdullah-mohamed-it/Pharmacy.git to /etc/dokploy/applications/pharmacy-pharmacy-0ziagt/code: ✅
+Cloning into '/etc/dokploy/applications/pharmacy-pharmacy-0ziagt/code'...
+remote: Enumerating objects: 260, done.
+remote: Counting objects:   0% (1/260)        
+remote: Counting objects:   1% (3/260)        
+remote: Counting objects:   2% (6/260)        
+remote: Counting objects:   3% (8/260)        
+remote: Counting objects:   4% (11/260)        
+remote: Counting objects:   5% (13/260)        
+remote: Counting objects:   6% (16/260)        
+remote: Counting objects:   7% (19/260)        
+remote: Counting objects:   8% (21/260)        
+remote: Counting objects:   9% (24/260)        
+remote: Counting objects:  10% (26/260)        
+remote: Counting objects:  11% (29/260)        
+remote: Counting objects:  12% (32/260)        
+remote: Counting objects:  13% (34/260)        
+remote: Counting objects:  14% (37/260)        
+remote: Counting objects:  15% (39/260)        
+remote: Counting objects:  16% (42/260)        
+remote: Counting objects:  17% (45/260)        
+remote: Counting objects:  18% (47/260)        
+remote: Counting objects:  19% (50/260)        
+remote: Counting objects:  20% (52/260)        
+remote: Counting objects:  21% (55/260)        
+remote: Counting objects:  22% (58/260)        
+remote: Counting objects:  23% (60/260)        
+remote: Counting objects:  24% (63/260)        
+remote: Counting objects:  25% (65/260)        
+remote: Counting objects:  26% (68/260)        
+remote: Counting objects:  27% (71/260)        
+remote: Counting objects:  28% (73/260)        
+remote: Counting objects:  29% (76/260)        
+remote: Counting objects:  30% (78/260)        
+remote: Counting objects:  31% (81/260)        
+remote: Counting objects:  32% (84/260)        
+remote: Counting objects:  33% (86/260)        
+remote: Counting objects:  34% (89/260)        
+remote: Counting objects:  35% (91/260)        
+remote: Counting objects:  36% (94/260)        
+remote: Counting objects:  37% (97/260)        
+remote: Counting objects:  38% (99/260)        
+remote: Counting objects:  39% (102/260)        
+remote: Counting objects:  40% (104/260)        
+remote: Counting objects:  41% (107/260)        
+remote: Counting objects:  42% (110/260)        
+remote: Counting objects:  43% (112/260)        
+remote: Counting objects:  44% (115/260)        
+remote: Counting objects:  45% (117/260)        
+remote: Counting objects:  46% (120/260)        
+remote: Counting objects:  47% (123/260)        
+remote: Counting objects:  48% (125/260)        
+remote: Counting objects:  49% (128/260)        
+remote: Counting objects:  50% (130/260)        
+remote: Counting objects:  51% (133/260)        
+remote: Counting objects:  52% (136/260)        
+remote: Counting objects:  53% (138/260)        
+remote: Counting objects:  54% (141/260)        
+remote: Counting objects:  55% (143/260)        
+remote: Counting objects:  56% (146/260)        
+remote: Counting objects:  57% (149/260)        
+remote: Counting objects:  58% (151/260)        
+remote: Counting objects:  59% (154/260)        
+remote: Counting objects:  60% (156/260)        
+remote: Counting objects:  61% (159/260)        
+remote: Counting objects:  62% (162/260)        
+remote: Counting objects:  63% (164/260)        
+remote: Counting objects:  64% (167/260)        
+remote: Counting objects:  65% (169/260)        
+remote: Counting objects:  66% (172/260)        
+remote: Counting objects:  67% (175/260)        
+remote: Counting objects:  68% (177/260)        
+remote: Counting objects:  69% (180/260)        
+remote: Counting objects:  70% (182/260)        
+remote: Counting objects:  71% (185/260)        
+remote: Counting objects:  72% (188/260)        
+remote: Counting objects:  73% (190/260)        
+remote: Counting objects:  74% (193/260)        
+remote: Counting objects:  75% (195/260)        
+remote: Counting objects:  76% (198/260)        
+remote: Counting objects:  77% (201/260)        
+remote: Counting objects:  78% (203/260)        
+remote: Counting objects:  79% (206/260)        
+remote: Counting objects:  80% (208/260)        
+remote: Counting objects:  81% (211/260)        
+remote: Counting objects:  82% (214/260)        
+remote: Counting objects:  83% (216/260)        
+remote: Counting objects:  84% (219/260)        
+remote: Counting objects:  85% (221/260)        
+remote: Counting objects:  86% (224/260)        
+remote: Counting objects:  87% (227/260)        
+remote: Counting objects:  88% (229/260)        
+remote: Counting objects:  89% (232/260)        
+remote: Counting objects:  90% (234/260)        
+remote: Counting objects:  91% (237/260)        
+remote: Counting objects:  92% (240/260)        
+remote: Counting objects:  93% (242/260)        
+remote: Counting objects:  94% (245/260)        
+remote: Counting objects:  95% (247/260)        
+remote: Counting objects:  96% (250/260)        
+remote: Counting objects:  97% (253/260)        
+remote: Counting objects:  98% (255/260)        
+remote: Counting objects:  99% (258/260)        
+remote: Counting objects: 100% (260/260)        
+remote: Counting objects: 100% (260/260), done.
+remote: Compressing objects:   0% (1/252)        
+remote: Compressing objects:   1% (3/252)        
+remote: Compressing objects:   2% (6/252)        
+remote: Compressing objects:   3% (8/252)        
+remote: Compressing objects:   4% (11/252)        
+remote: Compressing objects:   5% (13/252)        
+remote: Compressing objects:   6% (16/252)        
+remote: Compressing objects:   7% (18/252)        
+remote: Compressing objects:   8% (21/252)        
+remote: Compressing objects:   9% (23/252)        
+remote: Compressing objects:  10% (26/252)        
+remote: Compressing objects:  11% (28/252)        
+remote: Compressing objects:  12% (31/252)        
+remote: Compressing objects:  13% (33/252)        
+remote: Compressing objects:  14% (36/252)        
+remote: Compressing objects:  15% (38/252)        
+remote: Compressing objects:  16% (41/252)        
+remote: Compressing objects:  17% (43/252)        
+remote: Compressing objects:  18% (46/252)        
+remote: Compressing objects:  19% (48/252)        
+remote: Compressing objects:  20% (51/252)        
+remote: Compressing objects:  21% (53/252)        
+remote: Compressing objects:  22% (56/252)        
+remote: Compressing objects:  23% (58/252)        
+remote: Compressing objects:  24% (61/252)        
+remote: Compressing objects:  25% (63/252)        
+remote: Compressing objects:  26% (66/252)        
+remote: Compressing objects:  27% (69/252)        
+remote: Compressing objects:  28% (71/252)        
+remote: Compressing objects:  29% (74/252)        
+remote: Compressing objects:  30% (76/252)        
+remote: Compressing objects:  31% (79/252)        
+remote: Compressing objects:  32% (81/252)        
+remote: Compressing objects:  33% (84/252)        
+remote: Compressing objects:  34% (86/252)        
+remote: Compressing objects:  35% (89/252)        
+remote: Compressing objects:  36% (91/252)        
+remote: Compressing objects:  37% (94/252)        
+remote: Compressing objects:  38% (96/252)        
+remote: Compressing objects:  39% (99/252)        
+remote: Compressing objects:  40% (101/252)        
+remote: Compressing objects:  41% (104/252)        
+remote: Compressing objects:  42% (106/252)        
+remote: Compressing objects:  43% (109/252)        
+remote: Compressing objects:  44% (111/252)        
+remote: Compressing objects:  45% (114/252)        
+remote: Compressing objects:  46% (116/252)        
+remote: Compressing objects:  47% (119/252)        
+remote: Compressing objects:  48% (121/252)        
+remote: Compressing objects:  49% (124/252)        
+remote: Compressing objects:  50% (126/252)        
+remote: Compressing objects:  51% (129/252)        
+remote: Compressing objects:  52% (132/252)        
+remote: Compressing objects:  53% (134/252)        
+remote: Compressing objects:  54% (137/252)        
+remote: Compressing objects:  55% (139/252)        
+remote: Compressing objects:  56% (142/252)        
+remote: Compressing objects:  57% (144/252)        
+remote: Compressing objects:  58% (147/252)        
+remote: Compressing objects:  59% (149/252)        
+remote: Compressing objects:  60% (152/252)        
+remote: Compressing objects:  61% (154/252)        
+remote: Compressing objects:  62% (157/252)        
+remote: Compressing objects:  63% (159/252)        
+remote: Compressing objects:  64% (162/252)        
+remote: Compressing objects:  65% (164/252)        
+remote: Compressing objects:  66% (167/252)        
+remote: Compressing objects:  67% (169/252)        
+remote: Compressing objects:  68% (172/252)        
+remote: Compressing objects:  69% (174/252)        
+remote: Compressing objects:  70% (177/252)        
+remote: Compressing objects:  71% (179/252)        
+remote: Compressing objects:  72% (182/252)        
+remote: Compressing objects:  73% (184/252)        
+remote: Compressing objects:  74% (187/252)        
+remote: Compressing objects:  75% (189/252)        
+remote: Compressing objects:  76% (192/252)        
+remote: Compressing objects:  77% (195/252)        
+remote: Compressing objects:  78% (197/252)        
+remote: Compressing objects:  79% (200/252)        
+remote: Compressing objects:  80% (202/252)        
+remote: Compressing objects:  81% (205/252)        
+remote: Compressing objects:  82% (207/252)        
+remote: Compressing objects:  83% (210/252)        
+remote: Compressing objects:  84% (212/252)        
+remote: Compressing objects:  85% (215/252)        
+remote: Compressing objects:  86% (217/252)        
+remote: Compressing objects:  87% (220/252)        
+remote: Compressing objects:  88% (222/252)        
+remote: Compressing objects:  89% (225/252)        
+remote: Compressing objects:  90% (227/252)        
+remote: Compressing objects:  91% (230/252)        
+remote: Compressing objects:  92% (232/252)        
+remote: Compressing objects:  93% (235/252)        
+remote: Compressing objects:  94% (237/252)        
+remote: Compressing objects:  95% (240/252)        
+remote: Compressing objects:  96% (242/252)        
+remote: Compressing objects:  97% (245/252)        
+remote: Compressing objects:  98% (247/252)        
+remote: Compressing objects:  99% (250/252)        
+remote: Compressing objects: 100% (252/252)        
+remote: Compressing objects: 100% (252/252), done.
+Receiving objects:   0% (1/260)
+Receiving objects:   1% (3/260)
+Receiving objects:   2% (6/260)
+Receiving objects:   3% (8/260)
+Receiving objects:   4% (11/260)
+Receiving objects:   5% (13/260)
+Receiving objects:   6% (16/260)
+Receiving objects:   7% (19/260)
+Receiving objects:   8% (21/260)
+Receiving objects:   9% (24/260)
+Receiving objects:  10% (26/260)
+Receiving objects:  11% (29/260)
+Receiving objects:  12% (32/260)
+Receiving objects:  13% (34/260)
+Receiving objects:  14% (37/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  15% (39/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  16% (42/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  17% (45/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  18% (47/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  19% (50/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  20% (52/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  21% (55/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  22% (58/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  23% (60/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  24% (63/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  25% (65/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  26% (68/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  27% (71/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  28% (73/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  29% (76/260), 8.97 MiB | 17.93 MiB/s
+Receiving objects:  30% (78/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  31% (81/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  32% (84/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  33% (86/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  34% (89/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  35% (91/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  36% (94/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  37% (97/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  38% (99/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  39% (102/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  40% (104/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  41% (107/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  42% (110/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  43% (112/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  44% (115/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  45% (117/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  46% (120/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  47% (123/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  48% (125/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  49% (128/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  50% (130/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  51% (133/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  52% (136/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  53% (138/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  54% (141/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  55% (143/260), 14.90 MiB | 14.74 MiB/s
+Receiving objects:  56% (146/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  57% (149/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  58% (151/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  59% (154/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  60% (156/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  61% (159/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  62% (162/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  63% (164/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  64% (167/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  65% (169/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  66% (172/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  67% (175/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  68% (177/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  69% (180/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  70% (182/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  71% (185/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  72% (188/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  73% (190/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  74% (193/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  75% (195/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  76% (198/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  77% (201/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  78% (203/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  79% (206/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  80% (208/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  81% (211/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  82% (214/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  83% (216/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  84% (219/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  85% (221/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  86% (224/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  87% (227/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  88% (229/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  89% (232/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  90% (234/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  91% (237/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  92% (240/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  93% (242/260), 23.40 MiB | 15.48 MiB/s
+remote: Total 260 (delta 67), reused 0 (delta 0), pack-reused 0 (from 0)
+Receiving objects:  94% (245/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  95% (247/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  96% (250/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  97% (253/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  98% (255/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects:  99% (258/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects: 100% (260/260), 23.40 MiB | 15.48 MiB/s
+Receiving objects: 100% (260/260), 25.87 MiB | 16.59 MiB/s, done.
+Resolving deltas:   0% (0/67)
+Resolving deltas:   1% (1/67)
+Resolving deltas:   2% (2/67)
+Resolving deltas:   4% (3/67)
+Resolving deltas:   5% (4/67)
+Resolving deltas:   7% (5/67)
+Resolving deltas:   8% (6/67)
+Resolving deltas:  10% (7/67)
+Resolving deltas:  11% (8/67)
+Resolving deltas:  13% (9/67)
+Resolving deltas:  14% (10/67)
+Resolving deltas:  16% (11/67)
+Resolving deltas:  17% (12/67)
+Resolving deltas:  19% (13/67)
+Resolving deltas:  20% (14/67)
+Resolving deltas:  22% (15/67)
+Resolving deltas:  23% (16/67)
+Resolving deltas:  25% (17/67)
+Resolving deltas:  26% (18/67)
+Resolving deltas:  28% (19/67)
+Resolving deltas:  29% (20/67)
+Resolving deltas:  31% (21/67)
+Resolving deltas:  32% (22/67)
+Resolving deltas:  34% (23/67)
+Resolving deltas:  35% (24/67)
+Resolving deltas:  37% (25/67)
+Resolving deltas:  38% (26/67)
+Resolving deltas:  40% (27/67)
+Resolving deltas:  41% (28/67)
+Resolving deltas:  43% (29/67)
+Resolving deltas:  44% (30/67)
+Resolving deltas:  46% (31/67)
+Resolving deltas:  47% (32/67)
+Resolving deltas:  49% (33/67)
+Resolving deltas:  50% (34/67)
+Resolving deltas:  52% (35/67)
+Resolving deltas:  53% (36/67)
+Resolving deltas:  55% (37/67)
+Resolving deltas:  56% (38/67)
+Resolving deltas:  58% (39/67)
+Resolving deltas:  59% (40/67)
+Resolving deltas:  61% (41/67)
+Resolving deltas:  62% (42/67)
+Resolving deltas:  64% (43/67)
+Resolving deltas:  65% (44/67)
+Resolving deltas:  67% (45/67)
+Resolving deltas:  68% (46/67)
+Resolving deltas:  70% (47/67)
+Resolving deltas:  71% (48/67)
+Resolving deltas:  73% (49/67)
+Resolving deltas:  74% (50/67)
+Resolving deltas:  76% (51/67)
+Resolving deltas:  77% (52/67)
+Resolving deltas:  79% (53/67)
+Resolving deltas:  80% (54/67)
+Resolving deltas:  82% (55/67)
+Resolving deltas:  83% (56/67)
+Resolving deltas:  85% (57/67)
+Resolving deltas:  86% (58/67)
+Resolving deltas:  88% (59/67)
+Resolving deltas:  89% (60/67)
+Resolving deltas:  91% (61/67)
+Resolving deltas:  92% (62/67)
+Resolving deltas:  94% (63/67)
+Resolving deltas:  95% (64/67)
+Resolving deltas:  97% (65/67)
+Resolving deltas:  98% (66/67)
+Resolving deltas: 100% (67/67)
+Resolving deltas: 100% (67/67), done.
+Building pharmacy-pharmacy-0ziagt
+#0 building with "default" instance using docker driver
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.47kB done
+#1 DONE 0.0s
+#2 [internal] load metadata for docker.io/library/node:22-alpine
+#2 DONE 1.2s
+#3 [internal] load .dockerignore
+#3 transferring context: 268B done
+#3 DONE 0.0s
+#4 [builder 1/8] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+#4 resolve docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 0.1s done
+#4 DONE 0.1s
+#5 [internal] load build context
+#5 transferring context: 77.43MB 0.5s done
+#5 DONE 0.5s
+#6 [builder 2/8] WORKDIR /app
+#6 CACHED
+#7 [runner 3/9] COPY --chown=node:node package.json ./
+#7 CACHED
+#8 [runner 4/9] RUN npm install --omit=dev --no-audit --no-fund &&     mkdir -p /app/data &&     chown -R node:node /app/node_modules /app/data
+#8 CACHED
+#9 [builder 3/8] COPY package.json ./
+#9 CACHED
+#10 [builder 4/8] RUN npm install --no-audit --no-fund
+#10 CACHED
+#11 [builder 5/8] COPY angular.json tsconfig.json tsconfig.app.json .postcssrc.json firebase-applet-config.json ./
+#11 CACHED
+#12 [builder 6/8] COPY public ./public
+#12 CACHED
+#13 [builder 7/8] COPY src ./src
+#13 CACHED
+#14 [builder 8/8] RUN npm run build
+#14 0.397
+#14 0.397 > artech-pharmacy-angular@1.0.0 build
+#14 0.397 > ng build
+#14 0.397
+#14 1.910 ❯ Building...
+#14 32.23 ✔ Building...
+#14 32.23 Application bundle generation failed. [30.318 seconds] - 2026-12-24T10:48:44.343Z
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../data/seed-data"
+#14 32.23
+#14 32.23     src/app/core/services/app-state.service.ts:4:96:
+#14 32.23       4 │ ... DEFAULT_ROLES, INITIAL_PHARMACY_STATE, } from '../data/seed-data';
+#14 32.23         ╵                                                   ~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../data/integrations-data"
+#14 32.23
+#14 32.23     src/app/core/services/app-state.service.ts:5:86:
+#14 32.23       5 │ ...ONS, DEFAULT_INVOICE_MESSAGING, } from '../data/integrations-data';
+#14 32.23         ╵                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../data/country-profiles"
+#14 32.23
+#14 32.23     src/app/core/services/app-state.service.ts:6:49:
+#14 32.23       6 │ ...COUNTRY_PROFILES, CountryProfile } from '../data/country-profiles';
+#14 32.23         ╵                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../data/seed-data' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/core/services/app-state.service.ts:41:7:
+#14 32.23       41 │ } from '../data/seed-data';
+#14 32.23          ╵        ~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../data/integrations-data' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/core/services/app-state.service.ts:46:7:
+#14 32.23       46 │ } from '../data/integrations-data';
+#14 32.23          ╵        ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../data/country-profiles' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/core/services/app-state.service.ts:47:49:
+#14 32.23       47 │ ...OUNTRY_PROFILES, CountryProfile } from '../data/country-profiles';
+#14 32.23          ╵                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'sp' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/core/services/app-state.service.ts:736:66:
+#14 32.23       736 │ ...PHARMACY_STATE.products.find((sp) => sp.id === p.id && sp.batc...
+#14 32.23           ╵                                  ~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../../core/data/seed-data"
+#14 32.23
+#14 32.23     src/app/features/dashboard/dashboard.component.ts:5:63:
+#14 32.23       5 │ ...BASELINE, WEEKLY_SALES_BASELINE } from '../../core/data/seed-data';
+#14 32.23         ╵                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../../core/data/seed-data' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/dashboard/dashboard.component.ts:5:63:
+#14 32.23       5 │ ...BASELINE, WEEKLY_SALES_BASELINE } from '../../core/data/seed-data';
+#14 32.23         ╵                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'd' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/dashboard/dashboard.component.ts:406:50:
+#14 32.23       406 │ ...[...WEEKLY_SALES_BASELINE.map((d) => (isAr ? d.dayAr : d.dayEn...
+#14 32.23           ╵                                   ^
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'd' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/dashboard/dashboard.component.ts:412:47:
+#14 32.23       412 │ ...[...WEEKLY_SALES_BASELINE.map((d) => d.sales), Math.max(m.toda...
+#14 32.23           ╵                                   ^
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'd' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/dashboard/dashboard.component.ts:422:47:
+#14 32.23       422 │ ...[...WEEKLY_SALES_BASELINE.map((d) => d.profit), Math.max(m.net...
+#14 32.23           ╵                                   ^
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'h' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/dashboard/dashboard.component.ts:449:41:
+#14 32.23       449 │     labels: HOURLY_TRAFFIC_BASELINE.map((h) => h.hour),
+#14 32.23           ╵                                          ^
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'h' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/dashboard/dashboard.component.ts:453:43:
+#14 32.23       453 │         data: HOURLY_TRAFFIC_BASELINE.map((h) => h.sales),
+#14 32.23           ╵                                            ^
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../../core/data/country-profiles"
+#14 32.23
+#14 32.23     src/app/features/settings/integrations.component.ts:4:29:
+#14 32.23       4 │ import { COUNTRY_LIST } from '../../core/data/country-profiles';
+#14 32.23         ╵                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../../core/data/country-profiles' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/integrations.component.ts:4:29:
+#14 32.23       4 │ import { COUNTRY_LIST } from '../../core/data/country-profiles';
+#14 32.23         ╵                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../../core/data/nav-config"
+#14 32.23
+#14 32.23     src/app/features/settings/menu-permissions.component.ts:4:45:
+#14 32.23       4 │ ...{ ALL_VIEWS_META, ALL_VIEW_IDS } from '../../core/data/nav-config';
+#14 32.23         ╵                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../../core/data/nav-config' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/menu-permissions.component.ts:4:45:
+#14 32.23       4 │ ...{ ALL_VIEWS_META, ALL_VIEW_IDS } from '../../core/data/nav-config';
+#14 32.23         ╵                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'vid' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/menu-permissions.component.ts:319:43:
+#14 32.23       319 │     const ungrouped = ALL_VIEW_IDS.filter((vid) => !seen.has(vid))
+#14 32.23           ╵                                            ~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'vid' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/menu-permissions.component.ts:320:12:
+#14 32.23       320 │       .map((vid) => ({ vid, meta: ALL_VIEWS_META[vid] }))
+#14 32.23           ╵             ~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7031: Binding element 'meta' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/menu-permissions.component.ts:321:17:
+#14 32.23       321 │       .filter(({ meta }) => !q || meta.labelAr.toLowerCase().incl...
+#14 32.23           ╵                  ~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7031: Binding element 'vid' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/menu-permissions.component.ts:322:14:
+#14 32.23       322 │       .map(({ vid, meta }) => ({
+#14 32.23           ╵               ~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7031: Binding element 'meta' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/menu-permissions.component.ts:322:19:
+#14 32.23       322 │       .map(({ vid, meta }) => ({
+#14 32.23           ╵                    ~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'x' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/menu-permissions.component.ts:337:40:
+#14 32.23       337 │         checkedCount: ungrouped.filter((x) => x.checked).length,
+#14 32.23           ╵                                         ^
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../../core/data/nav-config"
+#14 32.23
+#14 32.23     src/app/features/settings/menu-structure.component.ts:4:45:
+#14 32.23       4 │ ...{ ALL_VIEWS_META, ALL_VIEW_IDS } from '../../core/data/nav-config';
+#14 32.23         ╵                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../../core/data/nav-config' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/menu-structure.component.ts:4:45:
+#14 32.23       4 │ ...{ ALL_VIEWS_META, ALL_VIEW_IDS } from '../../core/data/nav-config';
+#14 32.23         ╵                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../../core/data/nav-config"
+#14 32.23
+#14 32.23     src/app/features/settings/roles.component.ts:4:29:
+#14 32.23       4 │ import { ALL_VIEW_IDS } from '../../core/data/nav-config';
+#14 32.23         ╵                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../../core/data/nav-config' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/roles.component.ts:4:29:
+#14 32.23       4 │ import { ALL_VIEW_IDS } from '../../core/data/nav-config';
+#14 32.23         ╵                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../../core/data/country-profiles"
+#14 32.23
+#14 32.23     src/app/features/settings/store-settings.component.ts:4:29:
+#14 32.23       4 │ import { COUNTRY_LIST } from '../../core/data/country-profiles';
+#14 32.23         ╵                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../../core/data/country-profiles' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/features/settings/store-settings.component.ts:4:29:
+#14 32.23       4 │ import { COUNTRY_LIST } from '../../core/data/country-profiles';
+#14 32.23         ╵                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../core/data/nav-config"
+#14 32.23
+#14 32.23     src/app/layout/app-shell.component.ts:8:45:
+#14 32.23       8 │ ...rt { ALL_VIEWS_META, ALL_VIEW_IDS } from '../core/data/nav-config';
+#14 32.23         ╵                                             ~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../core/data/nav-config' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/layout/app-shell.component.ts:8:45:
+#14 32.23       8 │ ...rt { ALL_VIEWS_META, ALL_VIEW_IDS } from '../core/data/nav-config';
+#14 32.23         ╵                                             ~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'id' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/layout/app-shell.component.ts:857:41:
+#14 32.23       857 │ ...screens = ALL_VIEW_IDS.filter((id) => this.app.hasPermission(id))
+#14 32.23           ╵                                   ~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS7006: Parameter 'id' implicitly has an 'any' type. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/layout/app-shell.component.ts:858:15:
+#14 32.23       858 │       .filter((id) => {
+#14 32.23           ╵                ~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] Could not resolve "../../core/data/nav-config"
+#14 32.23
+#14 32.23     src/app/shared/components/loading-overlay.component.ts:4:31:
+#14 32.23       4 │ import { ALL_VIEWS_META } from '../../core/data/nav-config';
+#14 32.23         ╵                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 32.23 ✘ [ERROR] TS2307: Cannot find module '../../core/data/nav-config' or its corresponding type declarations. [plugin angular-compiler]
+#14 32.23
+#14 32.23     src/app/shared/components/loading-overlay.component.ts:4:31:
+#14 32.23       4 │ import { ALL_VIEWS_META } from '../../core/data/nav-config';
+#14 32.23         ╵                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#14 32.23
+#14 32.23
+#14 ERROR: process "/bin/sh -c npm run build" did not complete successfully: exit code: 1
+------
+> [builder 8/8] RUN npm run build:
+32.23         ╵                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+32.23
+32.23
+32.23 ✘ [ERROR] TS2307: Cannot find module '../../core/data/nav-config' or its corresponding type declarations. [plugin angular-compiler]
+32.23
+32.23     src/app/shared/components/loading-overlay.component.ts:4:31:
+32.23       4 │ import { ALL_VIEWS_META } from '../../core/data/nav-config';
+32.23         ╵                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+32.23
+32.23
+------
+Dockerfile:13
+--------------------
+|     COPY src ./src
+|
+| >>> RUN npm run build
+|
+|     # Stage 2: Minimal production runtime (Node.js 22 + built-in node:sqlite, zero DB packages)
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c npm run build" did not complete successfully: exit code: 1
+❌ Docker build failed
+Error occurred ❌, check the logs for details.
